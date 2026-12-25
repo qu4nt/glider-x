@@ -1,0 +1,45 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>FIFO puts the message at the end of the IL of a L type node</TITLE>
+<META NAME="description" CONTENT="FIFO puts the message at the end of the IL of a L type node">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html155" HREF="node11.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html153" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html147" HREF="node9.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html156" HREF="node11.html">FREE frees a resource</A>
+<B>Up:</B> <A NAME="tex2html154" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html148" HREF="node9.html">EXTFEL extracts an event </A>
+<BR> <P>
+<H1><A NAME="SECTION00190000000000000000">FIFO puts the message at the end of the IL of a L type node</A></H1>
+<P>
+ Syntax:
+ <PRE>    FIFO;</PRE>
+ It is used to add a message to the end of the IL of a L type node.
+ The first message in the EL of the L type node is passed to the
+ end of the IL. The IL is formed in the order of arrival (FIFO order).
+ As this order is the same that the default order in which the EL is
+ processed, the FIFO procedure can be omitted unless other order
+ specifications are also used in the same node.<P>
+ <B>It may be used only in L type nodes</B>.  <P>
+ Example:
+<P>
+  <PRE>  LinePile :: IF Box THEN LIFO ELSE FIFO</PRE>
+    Messages, that have the field  <code>Box</code> equal to TRUE, are added at the
+  beginning of the IL; the others at the end (see FIFO procedure, 7.9). When
+  they are extracted from the IL in the order of this list those with
+  <code>Box = TRUE</code> are extracted in LIFO order (that who came last is
+  extracted first) as in a pile of boxes. After these are the messages
+  with <code>Box = FALSE</code> ordered as they arrived.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

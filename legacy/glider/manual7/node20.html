@@ -1,0 +1,49 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="SORT sorts a list of messages">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>SORT sorts a list of messages</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html255" HREF="node21.html"></a><a href="node21.html" NAME="tex2html255"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html253" HREF="node1.html"></a><a href="node1.html" NAME="tex2html253"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html247" HREF="node19.html"></a><a href="node19.html" NAME="tex2html247"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html256" HREF="node21.html"></a></b><a href="node21.html" NAME="tex2html256">STAT
+displays the statistics</a><b>Up:<a NAME="tex2html254" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html254">PROCEDURES</a><b>Previous:<a NAME="tex2html248" HREF="node19.html"></a></b><a href="node19.html" NAME="tex2html248">RETARD
+produces a delayed</a>
+<h1>
+<a NAME="SECTION001190000000000000000"></a>SORT sorts a list of messages</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; SORT(&lt;list name>, &lt;field>,| A | D|);</pre>
+It is used to order an EL or IL by the ascending (A) or descending (D)
+values of o field of the messages.
+<p>&nbsp;<b>This procedure can be used in nodes of any type</b>.
+<p>&nbsp;Example:
+<pre>&nbsp;&nbsp;&nbsp; OrdBatch (G) :: IF (LL(EL_OrdBatch) >= 10) and (F_Process > 0)&nbsp;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; THEN BEGIN SORT(EL_OrdBatch, ProcTime, A);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; SCAN(EL_OrdBatch) SENDTO(Process);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; END;
+&nbsp;&nbsp;&nbsp; Process (R) :: STAY := ProcTime;
+&nbsp;&nbsp;&nbsp; INIT TSIM := 200; ACT(Arrival, 0); Process := 10;
+&nbsp;&nbsp;&nbsp; DECL MESSAGES Arrival(ProcTime: REAL);</pre>
+Messages (parts), that need different times to be processed at <tt>Process</tt>
+(field <tt>ProcTime</tt>), must be ordered in increasing order of the process
+time to optimize the processing. This have to be done by batches of 10
+parts. The node <tt>OrdBatch</tt> produces this ordering. When the arriving
+messages make a queue of 10 and <tt>Process</tt> is idle, the queue is
+sorted in ascending order of <tt>ProcTime</tt> and it is send, in the attained
+order, to the node <tt>Process</tt>.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>

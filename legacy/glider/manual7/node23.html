@@ -1,0 +1,60 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="TAB adds values to a frequency table">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>TAB adds values to a frequency table</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html285" HREF="node24.html"></a><a href="node24.html" NAME="tex2html285"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html283" HREF="node1.html"></a><a href="node1.html" NAME="tex2html283"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html277" HREF="node22.html"></a><a href="node22.html" NAME="tex2html277"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html286" HREF="node24.html"></a></b><a href="node24.html" NAME="tex2html286">TRACE
+starts the tracing</a><b>Up:<a NAME="tex2html284" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html284">PROCEDURES</a><b>Previous:<a NAME="tex2html278" HREF="node22.html"></a></b><a href="node22.html" NAME="tex2html278">STOPSCAN
+stops the scanning</a>
+<h1>
+<a NAME="SECTION001220000000000000000"></a>TAB adds values to a frequency
+table</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; TAB(&lt;real variable>, &lt;table name>);</pre>
+It is used to count a value for a frequency table; <tt>&lt;table name></tt>
+must have been declared in a TABLES declaration (see 2.7). Parameters of
+the tables must be initialized in the INIT section (see 3.4). The actual
+value of the <tt>&lt;real variable></tt> is classified to define to which
+frequency class of the table it belongs and one is added to the count of
+this class. The frequency classes and a histogram are shown when a display
+of the standard statistics is produced. This is always done at the end
+of the simulation, but also can be done interactively at any moment of
+the run or by the program using the STAT instruction. See 2.10 and 10.7
+for declaration and description of the standard statistics.
+<p>&nbsp;<b>This procedure can be used in nodes of any type</b>.
+<p>&nbsp;Example
+<pre>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Ent_People (I) :: IT := EXPO(32.4); L_Queue := LL(EL_Couter);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; TAB(L_Queue, TabQue);
+&nbsp;&nbsp; ----------------------------------------------------------
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Exit (e) :: L_Queue := LL(EL_Counter); TAB(L_Queue, TabQue);
+&nbsp;&nbsp; ----------------------------------------------------------
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; INIT
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; TabQueue := 0, 10, 4;
+&nbsp;&nbsp; ----------------------------------------------------------
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; DECL VAR L_Queue: REAL;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; TABLES L_Queue: TabQueue;</pre>
+Messages (people) enter the system and queue at the node <tt>Counter</tt>
+(not shown). They exit at node <tt>Exit</tt>. When these events happen,
+the queue changes. The length of the queue is passed to a real variable
+<tt>L_Queue</tt> and is registered at the frequency table <tt>TabQueue</tt>.
+This table has 10 classes (intervals) of length 4 and starts at the value
+0.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>

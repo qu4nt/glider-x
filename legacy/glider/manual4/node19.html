@@ -1,0 +1,51 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Function</TITLE>
+<META NAME="description" CONTENT="Function">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html333" HREF="node20.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html331" HREF="node16.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html325" HREF="node18.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html334" HREF="node20.html">Relation with other nodes</A>
+<B>Up:</B> <A NAME="tex2html332" HREF="node16.html">G (Gate) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html326" HREF="node18.html">Activation</A>
+<BR> <P>
+<H2><A NAME="SECTION00133000000000000000">Function</A></H2>
+<P>
+ <OL><LI> When the node is activated by an event that
+  refers to the node and there is an instruction STATE, this is first
+  executed. After this execution or when the node is activated
+  because the scanning of the network, the other (non STATE) part
+  of the code may be executed.<LI> If the EL is not empty, it is scanned starting from the first message.
+  Each message is examined, the values of the fields are passed to
+  the corresponding field variables and the user code is executed.
+  After this execution, if the message was not extracted, the fields
+  are updated to the values of the field variables (that could have
+  been changed) and the scanning continues.<LI> If in the above process a SENDTO instruction is executed, the fields
+  are updated, the message is extracted and sent to the indicated list(s)
+  or successor node(s). <B>The scanning of the EL continues</B>.<LI> If a STOPSCAN procedure is executed,
+   the scanning is stopped and the
+  process of the node finishes. However, it may be re-started during
+  the same event if the scan of the network activates again the node.
+  STOPSCAN is used, for instance, if the sending of further messages
+  depends on the changes caused in other nodes by the actually sent
+  message.<LI> If a BEGINSCAN procedure is executed, the scanning begins again
+  from the first element. This may be useful if the sending of a
+  message change the sending conditions of the already examined messages.
+  Unwise use of this procedure may cause a loop.<LI> Note that the sending of message from a G type node must be
+  explicitly ordered by a SENDTO instruction. To send a message a
+  SENDTO must be executed one and only one time for the examined
+  message.
+<P>
+  </OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

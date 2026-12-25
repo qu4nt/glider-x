@@ -1,0 +1,61 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>DONODE prevents instruction execution during network scanning</TITLE>
+<META NAME="description" CONTENT="DONODE prevents instruction execution during network scanning">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html153" HREF="node10.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html151" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html145" HREF="node8.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html154" HREF="node10.html">EXTR extracts a message </A>
+<B>Up:</B> <A NAME="tex2html152" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html146" HREF="node8.html">DOEVENT permits instruction execution </A>
+<BR> <P>
+<H1><A NAME="SECTION00180000000000000000">DONODE prevents instruction execution during network scanning</A></H1>
+<P>
+ Syntax:
+ <PRE>    DONODE &lt;associated instruction&gt;;</PRE>
+   DONODE is used when an instruction or a set of instructions
+   must be executed only in the event that activates the node,
+   where the instruction appears, and only in the first activation
+   of the node. When the node with this instruction is activated as
+   the first in the execution of an event, the
+<code>&lt;associated</code> <code> instruction&gt;</code> is executed. Execution is skipped in the
+ activations produced by scanning of the network.
+   In a multiple node the effect occurs for all the nodes.<BR> 
+   See instruction DOEVENT (6.7)
+<P><B>This instruction can be used in any type of node</B>.
+<P>
+   Examples:
+<OL><LI>  <PRE>      Road_Entr (I)     ::  IT := EXPO(1.5);
+      Traffic_Contr (G) ::  DONODE BEGIN SENDTO(Road); IT := 20 END;</PRE>
+      Messages (cars) leaving the node <code>Road_Entr</code> are stopped
+   at <code>Traffic_Control</code>. Each 20 time units the accumulated
+   messages are sent to <code>Road</code>. It is assumed that the messages
+   are not recycled to <code>Traffic_Contr</code> in the event that
+   activates that node.<LI>   <PRE>      Road_Entr (I)     :: IT := EXPO(1.5);
+      Traffic_Contr (G) :: STATE BEGIN N := 0; IT := 20 END;
+                                 DONODE
+                                 IF N &lt; 3
+                                 THEN BEGIN N := N + 1; SENDTO(Road) END
+                                 ELSE STOPSCAN;</PRE> 
+   Messages (cars) leaving the node <code>Road_Entr</code> are stopped
+   at <code>Traffic_Control</code>. Each 20 time units the
+   node is activated  and the instruction associated to
+   STATE is executed. This instruction puts <code>N</code> to 0 and
+   schedules a new activation 20 units of time later.
+   It is executed only one time regardless the messages in the EL.
+   The DONODE is then executed for the messages accumulated
+   in the EL of <code>Traffic_Control</code>. The associated instruction sends
+   up to three messages to <code>Road</code>.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

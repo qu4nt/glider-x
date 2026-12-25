@@ -1,0 +1,85 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>TYPE </TITLE>
+<META NAME="description" CONTENT="TYPE ">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html55" HREF="node3.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html53" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html47" HREF="node1.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html56" HREF="node3.html">Simple types</A>
+<B>Up:</B> <A NAME="tex2html54" HREF="node1.html">DECLARATIONS</A>
+<B> Previous:</B> <A NAME="tex2html48" HREF="node1.html">DECLARATIONS</A>
+<BR> <P>
+<H1><A NAME="SECTION00110000000000000000">TYPE </A></H1>
+<P>
+ A type declaration specifies to the compiler that a given <B>identifier</B>
+ or name
+ will designate a type of data that may be referred to in the program, i.e.,
+ an abstract set of data values.<P>
+ There are types already defined by the GLIDER or Pascal system
+ (REAL, INTEGER, BOOLEAN, CONT, POINTER etc.).<P>
+ Each variable in a program must be declared indicating its type.
+ With this information the compiler reserve to that variable enough memory
+ space to hold its values, that must belong to the type. This information
+ also could be used by the compiler to validate that only values
+ belonging to the type are assigned at run time.
+<P>
+ Type identifiers may be referred to in other type declarations in order
+ to define new types. A trivial case is to define an 'alias' to an
+ existing type, as in the following example: <code>Decimal = REAL</code>
+<P>
+ The true usefulness of type declaration is not this mere 'alias' to
+ predefined types, but when new structured types have to be defined.<P>
+ New types may be defined for convenience of clarity and maintenance,
+ otherwise type specifications for variables may be stated directly in 
+ variable declarations.
+<P>
+ In the following example the new type Arr5 is declared:
+  <PRE>    TYPE Arr5 = ARRAY[1..5] OF REAL;</PRE>
+  With this new type the programmer can avoid to declare the variables A,
+  B, z, X in this way:
+   <PRE>    VAR  A, B: ARRAY[1..5] OF REAL;.......;
+    ......................
+    VAR  z: ARRAY[1..5] OF REAL; ... X: ARRAY[1..5] OF REAL;</PRE>
+Instead, the programmer only needs to write:
+  <PRE>    VAR  A, B: Arr5;.......;
+    VAR  z: Arr5;....; X: Arr5;...</PRE>
+Note the use of the = sign for new <I>type declarations</I> whereas the
+: sign is used for <I>type specification</I> in variable declarations.<P>
+<P>
+New types declarations are mandatory in Pascal when the user needs to pass
+a structured
+variable in the parameter list of a function or procedure, as Pascal syntax
+only accepts type identifiers in parameter list declarations.
+<P>
+The reader may consult Pascal and TurboPascal bibliography for a complete
+description on
+types. Restrictions or changes in GLIDER to Pascal syntax and use will be
+stated when appropriate.
+<P>
+ GLIDER includes the following predefined types and type constructors
+ for new type declarations or variable type specifications:
+<P>
+<BR> <HR>
+<UL> 
+<LI> <A NAME="tex2html57" HREF="node3.html#SECTION00111000000000000000">Simple types</A>
+<LI> <A NAME="tex2html58" HREF="node4.html#SECTION00112000000000000000">Pointer types</A>
+<LI> <A NAME="tex2html59" HREF="node5.html#SECTION00113000000000000000">Structured types</A>
+<LI> <A NAME="tex2html60" HREF="node6.html#SECTION00114000000000000000">String types</A>
+<LI> <A NAME="tex2html61" HREF="node7.html#SECTION00115000000000000000">Procedural types</A>
+</UL>
+<HR><A NAME="tex2html55" HREF="node3.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html53" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html47" HREF="node1.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html56" HREF="node3.html">Simple types</A>
+<B>Up:</B> <A NAME="tex2html54" HREF="node1.html">DECLARATIONS</A>
+<B> Previous:</B> <A NAME="tex2html48" HREF="node1.html">DECLARATIONS</A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

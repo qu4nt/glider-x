@@ -1,0 +1,70 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>SCAN scans and processes a list of messages</TITLE>
+<META NAME="description" CONTENT="SCAN scans and processes a list of messages">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html283" HREF="node23.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html281" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html275" HREF="node21.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html284" HREF="node23.html">SELECT selects messages from </A>
+<B>Up:</B> <A NAME="tex2html282" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html276" HREF="node21.html">REPORT allows to write </A>
+<BR> <P>
+<H1><A NAME="SECTION001210000000000000000">SCAN scans and processes a list of messages</A></H1>
+<P>
+ Syntax:
+ <PRE>    SCAN(&lt;list name&gt;, / &lt;pointer&gt; /) &lt;associated instruction&gt;;</PRE>
+ This instruction is used to examine lists of messages to point,
+ modify and extract messages.<P>
+ <code>&lt;list name&gt;</code> is a name of an IL or EL. It may be of any node. <P>
+ <code>&lt;pointer&gt;</code> is a variable declared as POINTER. <P>
+ When executed, it scans the list indicated. For each
+ scanned message the fields are passed to the
+ <code>O_&lt;fields&gt;</code> and
+ the <code>&lt;associated instruction&gt;</code> is executed.
+ Then the <code>O_&lt;fields&gt;</code> are passed to the fields of the message.
+ The scanning may be suspended when a STOPSCAN instruction is
+ executed. Otherwise, it continues until the end of the list is
+ reached. If a <code>&lt;pointer&gt;</code> is included, it will contain a point to
+ the last processed message. A system generated
+ pointer
+ points to the previous message in the list. This allows the user
+ to manage the pointed message.<P>
+ If during the execution of the <code>&lt;associated instruction&gt;</code> a SENDTO
+ instruction is executed the message in process is extracted and
+ sent to the place indicated by the SENDTO. The scanning continues.<P>
+ <B>This instruction can be used in nodes of any type</B>.<P>
+ Examples:
+ <OL><LI>   <PRE>       Heating (A) Process :: IT := 10;
+         SCAN(EL_Line)
+          BEGIN
+           O_Temp := O_Temp + UNIF(1.2, 1.3);
+           IF O_Temp &gt; 15.5 THEN SENDTO(Process);
+          END;</PRE>
+  When <code>Heating</code> is activated (each 10 units of time) the EL of a node
+ <code>Line</code> is scanned. A quantity (random value between 1.2 and 1.3) is
+ added to the value of the field <code>Temp</code> of the message. If one message
+ surpasses the value 15.3, it is extracted and sent to <code>Process</code>.<LI>  <PRE>    Depot (R) ::
+
+    TakeHighest (A) Group ::
+       H := 0; PHigh := NIL;
+       SCAN(IL_Depot, Pt)
+         IF O_Height &gt; H THEN
+         BEGIN PHigh := Pt; H := O_Height END;
+       SCAN(EL_Group, Pg) IF O_X = 3 THEN STOPSCAN;
+       IF PHigh &lt;&gt; NIL THEN EXTR(IL_Depot, PHigh) SENDTO(Pg, A, Group);</PRE>
+  When TakeHighest is activated, the message of the IL of Depot with
+ highest value in the field Height is found and sent to the EL of
+ Group and put after the first message with field X equal to 3.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,37 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Continuous Variables Declaration</TITLE>
+<META NAME="description" CONTENT="Continuous Variables Declaration">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html660" HREF="node51.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html658" HREF="node44.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html652" HREF="node49.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html661" HREF="node51.html">Examples</A>
+<B>Up:</B> <A NAME="tex2html659" HREF="node44.html">C (Continuous) type of </A>
+<B> Previous:</B> <A NAME="tex2html653" HREF="node49.html">Indexes</A>
+<BR> <P>
+<H2><A NAME="SECTION00176000000000000000">Continuous Variables Declaration</A></H2>
+<P>
+ The variables that appear as derivatives must be declared of
+ CONT type. All the CONT and RET type variables must be declared
+ together.
+<P>Example:
+ <PRE> C1, C5: CONT; Rr: REAL; H1, H2: CONT;  ExitPro: RET: 3;</PRE>
+ is incorrect. A correct declaration is:
+ <PRE> C1, C5: CONT; ExitPro: RET: 3; H1, H2: CONT; ExitPro: RET: 3; Rr: REAL;</PRE>
+ or may be:
+ <PRE> C5, H2, C1, H1: CONT; ExitPro: RET: 3; Rr: REAL;</PRE>
+ note that the order within the list is irrelevant.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

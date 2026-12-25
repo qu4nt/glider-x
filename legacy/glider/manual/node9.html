@@ -1,0 +1,112 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Description of the process</TITLE>
+<META NAME="description" CONTENT="Description of the process">
+<META NAME="keywords" CONTENT="manual">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html149" HREF="node10.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html147" HREF="node8.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html141" HREF="node8.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html151" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html150" HREF="node10.html">Trace of the operations</A>
+<B>Up:</B> <A NAME="tex2html148" HREF="node8.html">Example 1: Simple Serving </A>
+<B> Previous:</B> <A NAME="tex2html142" HREF="node8.html">Example 1: Simple Serving </A>
+<BR> <P>
+<H2><A NAME="SECTION00241000000000000000">Description of the process</A></H2>
+<P>
+  The execution of the program starts with the INIT section. The
+  total simulation time is assigned to the GLIDER variable TSIM.
+  The GLIDER variable TIME, that keeps the value of the time during
+  the simulation, is initialized to 0. The user could put explicitly
+  other assignation (even a negative number).<P>
+  The GLIDER procedure ACT schedules an activation for the actual
+  time plus the second argument (here also 0, but it may be a real
+  expression) so the first activation will happen at <I>TIME</I> = 0 in this
+  example. The other instructions of the INIT section assign values to
+  the parameters. .<P>
+  Then the execution of the NETWORK section starts.
+  The components of the simulated system: entrance, window and exit are
+  represented by the nodes <code>Entry</code>, <code>Window</code>, and <code>Exit</code>
+   in the NETWORK.
+  The patrons are represented by the messages that each node may
+  send to its successor.<P>
+  The node <code>Entry</code> is of I type. Its successor (node to which messages
+  can be sent) is the node <code>Window</code>.
+  In this case we could omit the explicit indication of successor,
+  the GLIDER system takes the following node as successor by default.
+  An I type node (or more exactly the procedure into which the
+  compiler translates it), when activated, generates a message,
+  and sends it to the end of the EL of the successor node. This is
+  done automatically by the GLIDER system. In this
+  node <B>a next arrival event</B> (i.e., the next activation of
+  the node Entry) may also be scheduled. This is done by assigning
+  a value to the system variable IT (Interval Time). This value is
+  interpreted as the time that has to pass until the
+  next arrival. In this case, this interval is the value computed by the
+  function EXPO, that generates a pseudorandom value taken from an
+  exponential distribution (see Chapter 8 for further explanations).
+  So the GLIDER schedules a new activation of <code>Entry</code>.
+  This activation will occur at a time that
+  is equal to the actual value of TIME plus the value assigned to IT.
+  The user can also control the sending
+  of the message to other nodes by  means of a
+  SENDTO instruction. Values to the fields of the message can also be
+  assigned in the code of this node. <P>
+  The node <code>Window</code> simulates a resource, in this case the window where
+  the patrons are served. The capacity is 1 by default
+  (no other capacity was assigned) so that only
+  one message can enter the IL.
+  The messages enter the EL of the node. This EL represents
+  the queue of patrons at the window. The IL
+  represents the patron being served.
+  When the node <code>Window</code> is activated <B>during the scanning
+  process of the network</B>
+  (and this will happen because the node Entry started such a scanning),
+  the procedure of the node type R, if the IL is empty, searches
+  the EL. If it is empty nothing is further done. If it has messages,
+  the procedure takes the first message to pass
+  it to the IL. If the IL was occupied (it contains a message
+  representing a patron using the resource) the incoming
+  message remains in the EL. When a message is
+  introduced in the IL, that means that a new service starts. Then
+  the GLIDER system schedules an <B>event of end of service</B>. That is, a
+  future activation of the node <code>Window</code> at a time equal to the actual
+  value of TIME plus the value assigned to the variable STAY. In this
+  case the value is taken at random from a gaussian distribution. That
+  time is also kept in a field of the message as its <B>exit time</B>.
+  When that future activation takes place, the node <code>Window</code> is again
+  activated, but now <B>by the event that refers to it</B>. In this case, the
+  procedure searches the IL for a message having an exit time equal
+  to the time of the event (that is, the actual time). In this simple
+  case only one message may be in the IL. The message is then extracted
+  and sent to the EL of the successor node <code>Exit</code>.
+  As this message movement
+  triggers a new scanning of the network, the node Window is now
+  activated by the scanning process with is IL empty. So it searches
+  again
+  to see if there are in the EL other message to be passed to the IL.
+  If it is so, a storage process as the explained above will happen.
+  Otherwise, the <code>Window</code> remains idle.<P>
+  The node <code>Exit</code> is of E type (when the type is not declared, the
+  compiler assumes that the type is indicated by the first letter
+  of its name). When it is activated (as a consequence of the
+  scanning of the network started by the extraction event in the node
+  <code>Window</code>), the procedure of the node <code>Exit</code>
+  removes the message of its EL and
+  destroys it, restoring the freed memory to a free memory pool.
+  During all these operations statistics are recorded of the lists,
+  and the use of the resources.
+<P>
+  <HR><A NAME="tex2html149" HREF="node10.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html147" HREF="node8.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html141" HREF="node8.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html151" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html150" HREF="node10.html">Trace of the operations</A>
+<B>Up:</B> <A NAME="tex2html148" HREF="node8.html">Example 1: Simple Serving </A>
+<B> Previous:</B> <A NAME="tex2html142" HREF="node8.html">Example 1: Simple Serving </A>
+<P><ADDRESS>
+<I>Marta Sananes-Domingo <BR>
+Fri Mar 17 10:05:26 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

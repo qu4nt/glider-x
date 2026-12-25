@@ -1,0 +1,56 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>CLRSTAT re-starts the gathering of statistics</TITLE>
+<META NAME="description" CONTENT="CLRSTAT re-starts the gathering of statistics">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html105" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html103" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html97" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html106" HREF="node6.html">DEACT deactivates a node</A>
+<B>Up:</B> <A NAME="tex2html104" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html98" HREF="node4.html">BLOCK blocks future events </A>
+<BR> <P>
+<H1><A NAME="SECTION00140000000000000000">CLRSTAT re-starts the gathering of statistics</A></H1>
+<P>
+ Syntax:
+ <PRE>    CLRSTAT;</PRE>
+ It is used to reset to zero the variables in which the statistics
+ are accumulated. Thus the statistics are counted since the last time
+ in which a procedure of this type is executed. That time is recorded
+ in the standard statistics.<P>
+  <B>This procedure can be used in nodes of any type</B>.<P>
+ Examples:
+<P>
+ <PRE>     PassTrans (A) ::
+        IT := 1000;
+        IF ABS(Qma - MEDL(EL_Tell)) / (0.5 * (Qma + MEDL(EL_Tell))) &lt; 0.03
+                  THEN BEGIN Stable := TRUE; CLRSTAT; BLOCK(PassTrans)
+                       END
+                  ELSE BEGIN  Qma := MEDL(EL_Tell); CLRSTAT;
+                       END;
+    -------------------------------------------------
+    INIT TSIM := 24000; ACT(PassTrans, 200); Qma := 0; Stable := FALSE;</PRE>
+  At intervals of 1000 time units, the queue <code>EL_Tell</code> is examined.
+  The previous mean length <code>Qma</code> is compared with the mean length
+  in the last 1000 time units. This is given by the GLIDER function
+  MEDL. If the difference, compared with the mean of the two values,
+  is less than 3%, the queue is considered stable, a new count of
+  statistics begin, and the node is blocked. Otherwise, the last
+  value of the mean is saved in <code>Qma</code>, and a new statistical count
+  is initialized for the next 1000 time units. Statistics at the
+  end of the run are counted since the beginning of the stable situation.
+  This procedure tries to avoid the influence on statistics of the
+  transient produced when starting with a void queue.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

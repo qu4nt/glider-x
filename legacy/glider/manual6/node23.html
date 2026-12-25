@@ -1,0 +1,106 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>SELECT selects messages from ELs of a D type node</TITLE>
+<META NAME="description" CONTENT="SELECT selects messages from ELs of a D type node">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html293" HREF="node24.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html291" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html285" HREF="node22.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html294" HREF="node24.html">SENDTO sends messages in </A>
+<B>Up:</B> <A NAME="tex2html292" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html286" HREF="node22.html">SCAN scans and processes </A>
+<BR> <P>
+<H1><A NAME="SECTION001220000000000000000">SELECT selects messages from ELs of a D type node</A></H1>
+<P>
+ Syntax:
+ <PRE>    SELECT(| &lt;list of nodes&gt; | &lt;multiple node&gt; &lt;range&gt; |, &lt;integer value&gt;)
+           &lt;associated instruction&gt;;</PRE>
+ It is used to select messages from ELs of a type D
+ node corresponding to its predecessors. <P>
+ <code>&lt;list of nodes&gt;</code> is a list of predecessor nodes of the D type
+ node. <P>
+ <code>&lt;multiple node &gt; &lt;range&gt;</code> is the name of an antecessor multiple
+ node with a range within the range of the node indexes.<P>
+ <code>&lt;integer value&gt;</code> is an integer positive constant or an integer
+ type variable with positive values. <P>
+ When the instruction is executed, the ELs of the node are examined
+ in the order in which they appear in the list. If the predecessor is
+ a multiple node, the successive indexed nodes indicated in the
+ <code>&lt;range&gt;</code>  are examined.
+ A quantity of
+ messages equal to <code>&lt;integer value&gt;</code> (or less if there are not enough
+ in the EL) are extracted. For each extracted message the fields are
+ passed to the <code>O_&lt;fields&gt;</code> and the <code>&lt;associated instruction&gt;</code>
+ is executed. This must have a SENDTO instruction to send the message
+ to any list. If the SENDTO is not executed, the message remains in
+ its EL.<P>
+ The selected maximum can be known and modified for the next selection
+ using the MAXSEL system variable. If the predecessor is a multiple
+ node, the index of the EL actually examined is indicated in INO.
+ MAXSEL and INO may be used in the <code>&lt;associated instruction&gt;</code>
+ <P>
+<B>The instruction only can be used in type D nodes and if and only if
+ there are more than one predecessor or the predecessor is an
+  indexed node.</B><P>
+ Examples:
+<OL><LI> <PRE>    Proda (I) Sel ::  IT := Tproa + UNIF(0.2, 0.4);
+    Prodb (I) Sel ::  IT := Tprob + UNIF(0.1, 0.5);
+    Prodc (I) Sel ::  IT := Tproc + UNIF(0.2, 0.6);
+    Sel (D) Assemb ::
+             I := MINI(LL(EL_Sel(Proda)),
+             MINI(LL(EL_Sel(Prodb)), LL(EL_Sel(Prodc))));
+             IF I &gt;= 2 THEN SELECT(Proda, Prodb, Prodc:  I) SENDTO(Assemb);
+    Assemb (E) ::</PRE>
+  Messages (parts to be assembled) are produced at
+  <code>Proda</code>, <code>Prodb</code> and <code>Prodc</code> and sent to
+  3 queues that are the ELs of Sel.
+ When the minimum quantity in the queues is 2, then 2 messages
+ are selected from each queue and sent to <code>Assemb</code>.<LI> <PRE>  Parts of five different types are produced at Pr with different
+  processing times. They are sent to a Selection subsystem.
+  When the production of each kind accumulates the required quantities,
+  given by the function FQuantReq, (for some types more than that may
+  be produced) the required quantities are selected and sent to Assembly,
+  This simulation is a part of a bigger model. Its purpose is to see
+  how many assembles can be made and how many unmatched parts remain.
+
+  NETWORK
+   Pr (I) [1..5] Selection ::
+      IT := UNIF(Tmin[INO], Tmax[INO]); PartType := INO; SENDTO(Selection);
+
+   Selection (D) :: {Evaluate extraction condition: }   Extract := TRUE;
+      FOR INO := 1 TO 5 DO IF LL(EL_Selection(PR[INO])) &lt; FQuantReq(INO)
+                                THEN Extract := FALSE;
+                                MAXSEL := FQuantReq(1);
+                                IF Extract THEN
+                                SELECT(PR[1..5]: MAXSEL)
+                      BEGIN MAXSEL := FQuantReq(INO); SENDTO(Assembly);
+                      WRITELN(MAXSEL,' Selected Type ',INO {or PartType} );
+                     END;
+
+   Assembly (E) :: WRITELN(TIME: 8: 3, ' ***Out From PartType ', PartType);
+                  PAUSE;
+
+  INIT
+   TSIM := 50; FOR INO := 1 TO 5 DO ACT(PR[INO], UNIF(Tmin[INO], Tmax[INO]));
+   TITLE := 'Test Select I';
+   ASSI Tmin[1..5] := (2.8, 3.5, 3.6, 3.9, 1.5);
+   ASSI Tmax[1..5] := (4.8, 7.2, 7.6, 8.4, 3.5);
+   FQuantReq := 1, 2 / 2, 1 / 3, 1 / 4, 1 / 5, 2;
+
+  DECL  VAR Extract: BOOLEAN; Tmin, Tmax: ARRAY[1..5] OF REAL;
+               MESSAGES Pr(PartType: INTEGER);
+               GFUNCTIONS FQuantReq DISC (INTEGER): INTEGER: 5;
+               STATISTICS ALLNODES;
+  END.</PRE>
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

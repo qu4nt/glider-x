@@ -1,0 +1,48 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="UPDATE updates messages fields or field variables">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>UPDATE updates messages fields or field variables</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html323" HREF="node28.html"></a><a href="node28.html" NAME="tex2html323"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html321" HREF="node1.html"></a><a href="node1.html" NAME="tex2html321"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html317" HREF="node26.html"></a><a href="node26.html" NAME="tex2html317"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html324" HREF="node28.html"></a></b><a href="node28.html" NAME="tex2html324">About
+this document </a><b>Up:<a NAME="tex2html322" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html322">PROCEDURES</a><b>Previous:<a NAME="tex2html318" HREF="node26.html"></a></b><a href="node26.html" NAME="tex2html318">UNTRACE
+stops the tracing</a>
+<h1>
+<a NAME="SECTION001260000000000000000"></a>UPDATE updates messages fields
+or field variables</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; UPDATE( | MESS&nbsp; | O_MESS | VAR | O_VAR | );</pre>
+It is used to pass the values of fields from a message in process to the
+corresponding field variables or, alternatively the actual values of the
+field variables to the corresponding fields of the message in process.
+The argument indicates what has to be updated.
+<p>&nbsp;<b>This procedure can be used only in nodes that process messages
+code of I, G, R, L, D, E type, general nodes and associate instructions
+of GLIDER instructions that processes messages</b>.
+<p>&nbsp;Example:
+<pre>&nbsp; Inspect (G) Continue :: IF pH > 4 THEN SENDTO(Continue)
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ELSE BEGIN Acid := TRUE;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; UPDATE(MESS);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; END;</pre>
+While the EL of <tt>Inspect</tt> is searching, the messages with <tt>pH
+> 4</tt> are sent to the EL of the <tt>Continue</tt> node. The others are
+left in the EL of <tt>Inspect</tt> after putting their <tt>Acid</tt> field
+to TRUE. Without the UPDATE the field <tt>Acid</tt> is not changed.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>

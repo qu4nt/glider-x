@@ -1,0 +1,113 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Processing the network</TITLE>
+<META NAME="description" CONTENT="Processing the network">
+<META NAME="keywords" CONTENT="manual5">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual5.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html59" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html57" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html53" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html60" HREF="node6.html">  About this document </A>
+<B>Up:</B> <A NAME="tex2html58" HREF="node1.html">NETWORK</A>
+<B> Previous:</B> <A NAME="tex2html54" HREF="node4.html">Code</A>
+<BR> <P>
+<H1><A NAME="SECTION00120000000000000000">Processing the network</A></H1>
+<P>
+ The processing of the network starts when a node is activated by
+ an event. The procedure in the node is executed. After this
+ a <B>scanning of the network</B> starts. The successive nodes
+ are examined one by one in the programming order, if they are of
+ G, L, D, E, R, or general type. The nodes of types I, A and C  are
+ skipped in the scanning. If the EL is non empty, the code is executed.
+ When the last node in the program is scanned, the scanning continues
+ with the first one, until the node activated at the beginning of the
+ event is reached. If during this process a movement of
+ messages occurred, then the scanning is repeated again.
+ When in a cycle no message
+ is moved, the event finishes and the next event in the FEL will
+ be processed.
+ This scanning makes possible to take into account the consequences
+ that the original event produced in other nodes. Even if the
+ original node do not move messages, the
+ scan is necessary because it can modify restrictions that
+ maintain certain nodes inactive. 
+ Although in most practical cases the programmer may be unaware of
+ this process, in complicated situations may be important to
+ consider the activation process. Some processes that would be
+ simultaneous may fail to do so in certain cases. 
+<P>
+ Example: If in a point of time three variables must change
+ simultaneously, for instance <code> X -&gt; Z -&gt; U</code> and
+the changes are in different nodes:
+ <PRE>    A :: Z := X + 6;
+    B ::
+    C :: X := X + 1;
+    D :: U := Z + 3;
+    E ::</PRE>
+  then if the event starts in node C and no message is moved in the event,
+  the scanning will not produce the change of U due to the change of X.
+  This may be solved
+  by changing the order of the nodes or by a procedure ACT(A, 0) in
+  the node D. The user must decide from the nature of the problem
+  what chain of modification makes sense and what are the adequate
+  activations. <P>
+  Problems of this type may occur also in ordinary programming, but they
+  are more easily avoided because the order of execution is
+  more explicit for the programmer.
+  Another consequence of the scanning of the network is that
+  some instruction may be unnecessarily executed many times. This
+  may produce waste of time or erroneous results. <P>
+  Example:
+  <PRE>   Gate (G) :: IF (Class = Good) OR (LL(EL_Gate) &gt; 3) SENDTO(Market) END;
+               Insp := Insp + 1;</PRE>
+  The EL of <code>Gate</code> is examined and if the condition is fulfilled
+  the messages are sent to Market.  In <code>Insp</code> it is supposed to
+  take into account the number of inspected messages. However, as
+  the EL may not be exhausted in one activation of the node (up to three
+  not Good items may remain) in a further activation in the same event
+  the remaining messages are inspected again given a false value of
+  the inspected number.
+<P>
+  The user can avoid the effects of the repeated execution of
+  some or all the instructions of a node using the instructions
+  DONODE and DOEVENT (see 6.7 and 6.8).
+  Example:
+  <PRE>   Gate (G) :: IF (Class = Good) OR (LL(EL_Gate) &gt; 3) SENDTO(Market);
+               DOEVENT Insp := Insp + 1;</PRE>
+  In this case the instruction <code>Insp := Insp + 1</code> is executed
+  only the first time the node is activated.
+<P>
+  The type C nodes activate themselves automatically each integration
+  interval.
+  For example, if a message must be sent when Level reaches or exceeds 123.0, 
+  the program
+  <PRE>   Tank (C) ::   Level' := Inflow - K * Level;
+                 IF Level = 123.0 THEN CREATE(Mess) SENDTO(Center);</PRE>
+  may fail if Level do not reach exactly that value. If we put:
+  <PRE>   Tank (C) ::   Level' := Inflow - K * Level;
+                 IF Level &gt;= 123.0 THEN CREATE(Mess) SENDTO(Center);</PRE>
+  after the value is reached, a message is sent during each integration
+  interval. One solution may be:
+  <PRE>   Tank (C) ::   Level' := Inflow - K * Level;
+                 IF (MesNotSent and (Level &gt; 123. 0) THEN
+                 CREATE(Mess) BEGIN SENDTO(Control); 
+                               MesNotSent = FALSE 
+                              END;</PRE>
+  MesNotSent is a boolean variable originally TRUE.  When the condition
+  is fulfilled for the first time a message is sent and MesNotSent
+  becomes FALSE, so, no more messages are sent.
+<P>
+<HR><A NAME="tex2html59" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html57" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html53" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html60" HREF="node6.html">  About this document </A>
+<B>Up:</B> <A NAME="tex2html58" HREF="node1.html">NETWORK</A>
+<B> Previous:</B> <A NAME="tex2html54" HREF="node4.html">Code</A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:34:43 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

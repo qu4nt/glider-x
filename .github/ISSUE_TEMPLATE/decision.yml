@@ -1,0 +1,29 @@
+name: Decision needed
+description: Record a question that requires a maintainer decision
+title: "Decision: "
+labels: ["type:decision", "needs:human-decision"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Decision
+      description: What needs to be decided?
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: List the viable alternatives with trade-offs.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: Which option is preferred and why?
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Which issues, milestones, or ADRs are affected?

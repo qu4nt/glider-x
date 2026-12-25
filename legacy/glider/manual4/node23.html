@@ -1,0 +1,53 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>R (Resource) type nodes</TITLE>
+<META NAME="description" CONTENT="R (Resource) type nodes">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html371" HREF="node24.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html369" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html363" HREF="node22.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html372" HREF="node24.html">Code</A>
+<B>Up:</B> <A NAME="tex2html370" HREF="node1.html">SYSTEM PREDEFINED NODES</A>
+<B> Previous:</B> <A NAME="tex2html364" HREF="node22.html">Examples</A>
+<BR> <P>
+<H1><A NAME="SECTION00140000000000000000">R (Resource) type nodes</A></H1>
+<P>
+ This type of nodes simulates resources used by the entities
+ represented by the messages.
+ A real value, called the node <B>capacity</B>, is associated
+ to the node. The messages in the EL represent entities
+ that demand a certain quantity of that capacity during
+ a certain time. The EL is examined and, for each
+ message, it is checked if the demanded quantity is
+ available. If it is so, the message is moved to the IL,
+ the time of future depart is scheduled in the FEL, and
+ the quantity of resource used for the message is
+ subtracted to the available capacity. If there is not
+ enough capacity, the message remains in the EL. When the departing
+ event is executed, the message is removed from the IL and
+ sent to the successor nodes. So, the node has two function
+ an <B>accepting function</B> that assigns resource to a message
+ and put it in the IL and a <B>departing function</B> that
+ extracts the message of the IL and frees resource.
+<P>
+  <BR> <HR>
+<UL> 
+<LI> <A NAME="tex2html373" HREF="node24.html#SECTION00141000000000000000">Code</A>
+<LI> <A NAME="tex2html374" HREF="node25.html#SECTION00142000000000000000">Activation</A>
+<LI> <A NAME="tex2html375" HREF="node26.html#SECTION00143000000000000000">Function</A>
+<LI> <A NAME="tex2html376" HREF="node27.html#SECTION00144000000000000000">Relation with other nodes</A>
+<LI> <A NAME="tex2html377" HREF="node28.html#SECTION00145000000000000000">Indexes</A>
+<LI> <A NAME="tex2html378" HREF="node29.html#SECTION00146000000000000000">Examples</A>
+</UL>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

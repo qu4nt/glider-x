@@ -1,0 +1,49 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>EXTFEL extracts an event from the FEL</TITLE>
+<META NAME="description" CONTENT="EXTFEL extracts an event from the FEL">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html145" HREF="node10.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html143" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html137" HREF="node8.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html146" HREF="node10.html">FIFO puts the message </A>
+<B>Up:</B> <A NAME="tex2html144" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html138" HREF="node8.html">ENDSIMUL ends the simulation </A>
+<BR> <P>
+<H1><A NAME="SECTION00180000000000000000">EXTFEL extracts an event from the FEL</A></H1>
+<P>
+ Syntax:
+ <PRE>    EXTFEL(&lt;node name&gt;, &lt;time&gt;, &lt;index&gt;, &lt;event parameter&gt;);</PRE>
+ It is used to extract an event from the Future Event List.
+ Parameters of the instruction are the elements (fields) of the
+ event to be extracted. <BR> 
+ <code>&lt;node name&gt;</code>, is the name of the node which the event points to.
+                It must be explicitly indicated. <BR> 
+ <code>&lt;time&gt;</code>,      is a real expression whose value is the time of the
+		event. If it is negative, it is not taken into account. <BR> 
+ <code>&lt;index&gt;</code>,     is the index of the node. If it is 0, it is not taken into
+                account.  <BR> 
+ <code>&lt;parameter&gt;</code>  is the event parameter. If it is 0, it  is not taken into
+                account.    <P>
+   <B>This procedure can be used in nodes of any type</B>.<P>
+ The first event (if any) found with the specified values is
+ destroyed and used memory released.<P>
+ Example:
+ <PRE> Avenue (R) Exit ::
+ ---------------------------------
+ Accident (A) :: EXTFEL(Avenue, TimeExit, 0, 0);</PRE>
+  The first event, that schedules the exit of the IL of <code>Avenue</code> that
+ has an scheduled exit time equals to <code>TimeExit</code>, is eliminated.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,50 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>NT schedules a new activation of the node to a future time</TITLE>
+<META NAME="description" CONTENT="NT schedules a new activation of the node to a future time">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html223" HREF="node17.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html221" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html215" HREF="node15.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html224" HREF="node17.html">OUTG writes variable and </A>
+<B>Up:</B> <A NAME="tex2html222" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html216" HREF="node15.html">LOAD imports a DBASE </A>
+<BR> <P>
+<H1><A NAME="SECTION001150000000000000000">NT schedules a new activation of the node to a future time</A></H1>
+<P>
+ Syntax:
+ <PRE>    NT := &lt;real expression&gt;;</PRE>
+ This instruction is used to activate the node in which it appears
+ at a future time, given by the current value of
+  <code>&lt;real expression&gt;</code>.      <P>
+  When executed, an event is put in the future
+  event list (FEL) with:    
+  <UL><LI> The node number equal to the number of the node being executed.<LI> An index equal to the current value of INO (1 for single nodes
+    1, 2, 3 .. for successive executions of a multiple node).<LI> Even parameter equal to the current value of EVP.<LI> Time equal to the current value of <code>&lt;real expression&gt;</code>.
+  </UL>
+<P>
+  When the node is multiple, the instruction may be executed many
+  times. In each execution an event is entered in the FEL.
+<P><B>The instruction can be used in any node, except of C type.</B>
+<P>See instruction IT (6.13) and procedure ACT (7.1).  
+<P>
+  Example: 
+ <PRE>      Signal (I) :: IF TIME &lt; 1999
+                    THEN NT := 1999
+                    ELSE WRITELN ('This is the last signal');</PRE>
+    If the node is activated before the TIME =1999, then an activation
+   is scheduled for the time 1999 and then the message
+   <code>This is the last signal</code> is written.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

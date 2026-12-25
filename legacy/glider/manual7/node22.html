@@ -1,0 +1,79 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="STOPSCAN stops the scanning of a list of messages">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>STOPSCAN stops the scanning of a list of messages</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html275" HREF="node23.html"></a><a href="node23.html" NAME="tex2html275"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html273" HREF="node1.html"></a><a href="node1.html" NAME="tex2html273"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html267" HREF="node21.html"></a><a href="node21.html" NAME="tex2html267"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html276" HREF="node23.html"></a></b><a href="node23.html" NAME="tex2html276">TAB
+adds values to </a><b>Up:<a NAME="tex2html274" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html274">PROCEDURES</a><b>Previous:<a NAME="tex2html268" HREF="node21.html"></a></b><a href="node21.html" NAME="tex2html268">STAT
+displays the statistics</a>
+<h1>
+<a NAME="SECTION001210000000000000000"></a>STOPSCAN stops the scanning
+of a list of messages</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; STOPSCAN;</pre>
+It is used to stop the scanning of a list (EL or IL). When used in a SCAN
+instruction the list is that indicated in the instruction. If it is used
+in a type G node outside a GLIDER instruction the list is the EL of the
+node.
+<p>&nbsp;<b>This procedure can be used in nodes of G type, and within a
+SCAN instruction, in any type of node permitting SCAN</b>.
+<p>&nbsp;Example:
+<pre>&nbsp;&nbsp; Test STOPSCAN Example 1
+&nbsp;&nbsp; NETWORK
+&nbsp;&nbsp;&nbsp;&nbsp; Tour_Gate (G) Ballon_Gate ::
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; TotWeight := TotWeight + Weight;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; IF (TotWeight &lt;= 930) AND NOT Complete
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; THEN BEGIN&nbsp; SENDTO(Balloon_Gate); END
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ELSE BEGIN STOPSCAN;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Complete := TRUE; TotWeight := 0;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; END;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Balloon_Gate (G) :: IF Complete and Present
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; THEN&nbsp;&nbsp; BEGIN SENDTO(Tour);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; IF LL(EL_Ballon_Gate) = 0 THEN
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BEGIN NBatch := NBatch + 1; Complete := FALSE;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Present := FALSE; TotWeight := 0;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; END;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; END;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Tour (R) ::
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; RELEASE Present := TRUE;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; STAY := UNIF(50, 63);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Exit (E) ::
+
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; INIT ACT(Entrance, 0); NBatch := 0; TotWeight := 0;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Present := TRUE; Complete := FALSE; Tour := MAXREAL;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; DECL VAR&nbsp; NBatch: INTEGER; TotWeight: REAL;&nbsp;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Present, Complete: BOOLEAN;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; MESSAGES Entrance(Weight: REAL);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; STATISTICS&nbsp; ALLNODES;</pre>
+Messages (passengers for a balloon) are weighted at <tt>Tour_Gate</tt>.
+While the total weight is less than 930 and <tt>Complete</tt> was FALSE
+they are sent to <tt>Balloon_Gate</tt>. When one incoming message cause
+the weight to exceed 930, the scanning of the EL is stopped, <tt>Complete</tt>
+is put to TRUE and <tt>TotWeight</tt> to zero. No more passengers can pass
+the <tt>Tour_Gate</tt>. Then <tt>Balloon_Gate</tt> can operate if the balloon
+is present <tt>(Present = TRUE)</tt>. The messages in the EL are sent to
+<tt>Tour</tt>. <tt>Complete</tt> and <tt>Present</tt> are put to FALSE
+and the batch is counted. <tt>TotWeight</tt> is set to zero to permit the
+gathering of a new batch of passengers. The <tt>Tour</tt> takes between
+50 and 63 minutes. When it finishes the passengers went to <tt>Outside</tt>
+and <tt>Present</tt> becomes TRUE.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>

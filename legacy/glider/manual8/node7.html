@@ -1,0 +1,35 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="MSTL mean waiting time in a list">
+   <meta name="keywords" content="manual8">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>MSTL mean waiting time in a list</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual8.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html131" HREF="node8.html"></a><a href="node8.html" NAME="tex2html131"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html129" HREF="node1.html"></a><a href="node1.html" NAME="tex2html129"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html123" HREF="node6.html"></a><a href="node6.html" NAME="tex2html123"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html132" HREF="node8.html"></a></b><a href="node8.html" NAME="tex2html132">DMSTL
+deviation of mean </a><b>Up:<a NAME="tex2html130" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html130">FUNCTIONS</a><b>Previous:<a NAME="tex2html124" HREF="node6.html"></a></b><a href="node6.html" NAME="tex2html124">DMEDL
+deviation of the</a>
+<h1>
+<a NAME="SECTION00160000000000000000"></a>MSTL mean waiting time in a list</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; MSTL(&lt;list name>);</pre>
+Returns the value (REAL) of the mean of the waiting time of the messages
+that left the list (EL or IL) indicated in <tt>&lt;list name></tt>.
+<p>Example:
+<pre>&nbsp;&nbsp;&nbsp; IF MSTL(EL_Park[1]) &lt; MSTL(Park_[2]) THEN SENDTO(Park[1])
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ELSE SENDTO(Park[2]);</pre>
+
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:39:21 PST 2000</i>
+</body>
+</html>

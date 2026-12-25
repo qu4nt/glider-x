@@ -1,0 +1,50 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Initial Values to Simple Variables and Arrays</TITLE>
+<META NAME="description" CONTENT="Initial Values to Simple Variables and Arrays">
+<META NAME="keywords" CONTENT="manual3">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual3.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html37" HREF="node3.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html35" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html29" HREF="node1.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html38" HREF="node3.html">Initial Capacity Values to </A>
+<B>Up:</B> <A NAME="tex2html36" HREF="node1.html">INITIALIZATIONS</A>
+<B> Previous:</B> <A NAME="tex2html30" HREF="node1.html">INITIALIZATIONS</A>
+<BR> <P>
+<H1><A NAME="SECTION00110000000000000000">Initial Values to Simple Variables and Arrays</A></H1>
+<P>
+   For simple or indexed variables assignative instructions are used;
+      <P>
+   Examples:
+   <PRE>   Pressure := 15; Temp := 275.0; R := 8.2056E - 2; n:=4; CH := 'Y';
+   Volume := n * R * Temp / Pressure;
+   FOR i := 1 TO 7 DO Concentr[i] := Fconc;</PRE>
+   <code>Fconc</code> may be a user's defined function, a FREQ type
+   function, etc.
+<P>
+   For arrays the ASSI instruction (see 6.2) may be used:
+      <P>
+   Examples:
+   <PRE>    ASSI Conc[1..7] := (0.22, 0.33, 0.42, 0.11, 0.13, 0.17, 0.66);
+    ASSI OrigDest[1..4, 1..4] := ((0.4, 0.2, 0.3, 0.1),
+                                 (0.1, 0.6, 0.1, 0.2),
+                                 (0.2, 0.4, 0.1. 0.3),
+                                 (0.2, 0.2, 0.5. 0.1));;</PRE>
+   Reading from keyboard or files may be used:
+      <P>
+   Examples:
+   <PRE>    WRITE('Relative Humidity '); READLN(RelHum);
+    i := 1;
+    WHILE NOT EOF(AbsRateFile) DO
+     BEGIN  READLN(AbsRateFile, AbsRate[i], i := i + 1 END;</PRE>
+  <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:16:38 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

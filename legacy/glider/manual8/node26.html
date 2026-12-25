@@ -1,0 +1,152 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="RAND random value from a multivariate distribution">
+   <meta name="keywords" content="manual8">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>RAND random value from a multivariate distribution</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual8.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html321" HREF="node27.html"></a><a href="node27.html" NAME="tex2html321"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html319" HREF="node1.html"></a><a href="node1.html" NAME="tex2html319"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html313" HREF="node25.html"></a><a href="node25.html" NAME="tex2html313"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html322" HREF="node27.html"></a></b><a href="node27.html" NAME="tex2html322">TRIA
+random value from </a><b>Up:<a NAME="tex2html320" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html320">FUNCTIONS</a><b>Previous:<a NAME="tex2html314" HREF="node25.html"></a></b><a href="node25.html" NAME="tex2html314">POISSON
+random value from</a>
+<h1>
+<a NAME="SECTION001250000000000000000"></a>RAND random value from a multivariate
+distribution</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; RAND(&lt;array>) / &lt;,stream> /);</pre>
+This is in reality a procedure. It is used to generate random variates
+taken from multivariate random functions. The n-dimensional random functions
+are given by an n-dimensional <tt>&lt;array></tt> whose values are an n-dimensional
+frequency table. It must be declared of FREQ type and initialized in the
+INIT section.
+<br>The values of the variables must be declared in a two dimensional arrays
+(one array for each variable). In the first row are the successive values
+of the first variable, in the second row the successive values of the second
+variable, etc. The number of rows is then equal to the number of variables.
+The number of columns must be equal to the number of values of the variable
+that has the maximum number of values. The name of this array must be VAL_<tt>&lt;array></tt>.
+When the procedure is evaluated, a random value is computed for each variable
+according to the frequency table given in <tt>&lt;array></tt> and these
+values are stored in an array of name RAND_<tt>&lt;array></tt> to be used
+in the program. The values are computed with random numbers taken from
+the stream indicated by <tt>&lt;stream></tt>. This is an integer from 1
+to 10. If omitted, 1 is assumed.
+<p>Example 1:
+<pre>&nbsp; Test RAND procedure for multivariate random values.
+&nbsp; This example generates random numbers from a distribution
+&nbsp; given by a three variable frequency table given by an array Mul of
+&nbsp; three indexes. The multivariant frequency table is:
+
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 15 18&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 15 18
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ------&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ------
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2.0&nbsp;&nbsp; |&nbsp; 1&nbsp; 3&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2.0&nbsp;&nbsp; |&nbsp; 3&nbsp; 2
+&nbsp;&nbsp;&nbsp;&nbsp; 0.1&nbsp; 5.0&nbsp;&nbsp; |&nbsp; 4&nbsp; 3&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 0.4&nbsp; 5.0&nbsp;&nbsp; |&nbsp; 2&nbsp; 1
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 10.0&nbsp;&nbsp; |&nbsp; 3&nbsp; 1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 10.0&nbsp;&nbsp; |&nbsp; 3&nbsp; 6
+
+&nbsp;&nbsp; So, Mul[0.1,5.0,15]=4 is the number of cases in which the values
+&nbsp;&nbsp; of the variables were (0.1, 5.0, 15);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Mul[0.4,10.0,18]=6
+&nbsp;&nbsp; The sum of all values is 32. The first matrix sum up 15, the
+&nbsp;&nbsp; second one, 17.
+
+&nbsp;&nbsp; The RAND algorithm selects one vector, for example (0.1, 5.0, 15)
+&nbsp;&nbsp; with a probability according to the frequency table.
+&nbsp;&nbsp; Each value is selected according to its marginal probability
+&nbsp;&nbsp; distribution conditional to the previous values.&nbsp;
+&nbsp;&nbsp; It is decided between 0.1 and 0.4 according its
+&nbsp;&nbsp; marginal probabilities: 15/32 for 0.1 and 17/32 for 0.4.
+&nbsp;&nbsp; If the selected is, for instance 0.1, the second value is selected
+&nbsp;&nbsp; according to the marginal probabilities: (3+1)/17 for the
+&nbsp;&nbsp; value 2.0,(4+3)/17 for the value 5.0, (3+1)/17 for the value 10.0.
+&nbsp;&nbsp; If the selected is, for instance 5.0, the third value is selected
+&nbsp;&nbsp; according to the probabilities 4/7 for 15.0 and 3/7 for 18.0.
+&nbsp;&nbsp; See that the probability of the value (0.1, 5.0, 15) is
+&nbsp;&nbsp; then 17/32*7/17*4/7=4/32, as may be see directly.
+&nbsp;&nbsp; The following program computes 32000 random numbers with the
+&nbsp;&nbsp; frequencies in the array Mul, counts the different results
+&nbsp;&nbsp; and put them in a table Zzz similar to Mul. The values in Zzz
+&nbsp;&nbsp; must be approximately those in Mul.
+&nbsp; NETWORK
+&nbsp;&nbsp; A:: IT := 1;&nbsp;&nbsp;&nbsp; RAND(Mul,2);
+&nbsp;&nbsp; IF RANDV_Mul[1] = 0.1&nbsp;&nbsp; THEN I := 1 ELSE I := 2;
+&nbsp;&nbsp; IF RANDV_Mul[2] = 2.0&nbsp;&nbsp; THEN J := 1 ELSE
+&nbsp;&nbsp; IF RANDV_Mul[2] = 5.0&nbsp;&nbsp; THEN J := 2 ELSE J := 3;
+&nbsp;&nbsp; IF RANDV_Mul&curren;[3] = 15.0&nbsp; THEN K := 1 ELSE K := 2;
+&nbsp;&nbsp; Zzz[I, J, K] := Zzz[I, J, K] + 1;
+
+&nbsp;&nbsp; Result (A):: WRITELN;
+&nbsp;&nbsp;&nbsp; FOR I := 1 TO 2 DO
+&nbsp;&nbsp;&nbsp;&nbsp; BEGIN&nbsp; WRITELN;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; FOR J := 1 TO 3 DO
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BEGIN WRITELN;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; FOR K := 1 TO 2 DO WRITE(Zzz[I, J, K] / 1000: 7: 4);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; END
+&nbsp;&nbsp;&nbsp;&nbsp; END;
+
+&nbsp;&nbsp;&nbsp; PAUSE; ENDSIMUL;
+
+&nbsp; INIT
+&nbsp;&nbsp; ACT(A, 0);
+&nbsp;&nbsp; ASSI Mul[1..2, 1..3, 1..2] :=
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (&nbsp; ( ( 1, 3 ),( 4, 3 ),( 3, 1 ) ) ,
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ( ( 3, 2 ),( 2, 1 ),( 3, 6 ) )&nbsp; ) ;
+&nbsp;&nbsp; ASSI VAL_Mul[1..3, 1..3]:=( (0.1, 0.4, 0.0), (2, 5, 10), (15, 18, 0) ) ;
+&nbsp;&nbsp; ASSI Zzz[1..2, 1..3, 1..2] :=
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (&nbsp; ( ( 0, 0 ), ( 0, 0 ), ( 0, 0 ) ) ,
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ( ( 0, 0 ), ( 0, 0 ), ( 0, 0 ) )&nbsp; ) ;
+
+&nbsp;&nbsp; ACT(Result, 32000);
+
+&nbsp; DECL&nbsp; VAR Mul: ARRAY[1..2, 1..3, 1..2] OF FREQ;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Zzz: ARRAY[1..2, 1..3, 1..2] OF REAL;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; VAL_Mul: ARRAY[1..3, 1..3] OF REAL;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; I, J, K: INTEGER;
+&nbsp;END.</pre>
+Example 2:
+<pre>&nbsp; Logs are processed by a set of machines. The processing time
+&nbsp; was adjusted by regression to a linear function of the Length L
+&nbsp; and the Diameter D of the logs. Logs arrive each 10 m. with random
+&nbsp; sizes. A frequency table aggregated in 3 diameters (32, 36, 40
+&nbsp; inches) and 4 lengths (15, 25, 35, 45 feet), obtained by sampling,
+&nbsp; gives the quantity in each class.
+
+&nbsp; NETWORK
+&nbsp; Arrivals (I)&nbsp; :: IT := 10; RAND(Fld);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; L := RANDV_Fld[1]; D := RANDV_Fld[2];
+&nbsp; Machines (R)&nbsp; :: STAY := 8.5 + 0.32 * L + 0.21 * D;
+&nbsp; Dep (E)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ::
+
+&nbsp; INIT
+&nbsp;&nbsp; ACT(Arrivals, 0); TSIM := 2000; Machines := 3;
+&nbsp;&nbsp; (*Multivariate frequency array&nbsp; D: rows L: columns:&nbsp;&nbsp;&nbsp; *)
+&nbsp;&nbsp; ASSI Fld[1..3, 1..4] :=
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {&nbsp; Length feet&nbsp;&nbsp; }
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; { 15&nbsp; 25&nbsp; 35&nbsp; 45 }
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {32}&nbsp; ( ( 123, 108, 47, 12 ),
+&nbsp;&nbsp;&nbsp; {Diameter inches}&nbsp; {36}&nbsp;&nbsp;&nbsp; (&nbsp; 89, 104, 99, 43 ),
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {40}&nbsp;&nbsp;&nbsp; (&nbsp; 22, 87, 106, 172) ) ;
+
+&nbsp;&nbsp; (*values of the variables (columns) :&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; *)
+&nbsp;&nbsp; ASSI VAL_Fld[1..2, 1..4]:=
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ( (32, 36, 40, 0), (15, 25, 35, 45)) ;
+
+&nbsp; DECL&nbsp; VAR_Fld: ARRAY[1..3, 1..4] OF FREQ;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; VAL_Fld: ARRAY[1..2, 1..4] OF REAL;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; MESSAGES Arrivals(L, D: REAL);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; STATISTICS ALLNODES;
+&nbsp;END.</pre>
+
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:39:21 PST 2000</i>
+</body>
+</html>

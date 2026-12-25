@@ -1,0 +1,38 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="DMSTL deviation of mean waiting time in a list">
+   <meta name="keywords" content="manual8">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>DMSTL deviation of mean waiting time in a list</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual8.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html141" HREF="node9.html"></a><a href="node9.html" NAME="tex2html141"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html139" HREF="node1.html"></a><a href="node1.html" NAME="tex2html139"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html133" HREF="node7.html"></a><a href="node7.html" NAME="tex2html133"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html142" HREF="node9.html"></a></b><a href="node9.html" NAME="tex2html142">TFREE
+time that the </a><b>Up:<a NAME="tex2html140" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html140">FUNCTIONS</a><b>Previous:<a NAME="tex2html134" HREF="node7.html"></a></b><a href="node7.html" NAME="tex2html134">MSTL
+mean waiting time</a>
+<h1>
+<a NAME="SECTION00170000000000000000"></a>DMSTL deviation of mean waiting
+time in a list</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; DMSTL(&lt;list name>);</pre>
+Returns the value (REAL) of the standard deviation of the mean of the waiting
+time of the messages that left the list (EL or IL) indicated in <tt>&lt;list
+name></tt>.
+<p>&nbsp;Example:
+<pre>&nbsp;&nbsp;&nbsp; IF DMSTL(EL_Door_A) > DMSTL(Door_B) THEN Ch := 'A'
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ELSE Ch := 'B';
+&nbsp;&nbsp;&nbsp; WRITELN('Queue in door ',Ch,' had greater fluctuation');</pre>
+
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:39:21 PST 2000</i>
+</body>
+</html>

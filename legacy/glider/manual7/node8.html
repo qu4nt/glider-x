@@ -1,0 +1,56 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>ENDSIMUL ends the simulation at the end of the actual event</TITLE>
+<META NAME="description" CONTENT="ENDSIMUL ends the simulation at the end of the actual event">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html135" HREF="node9.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html133" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html127" HREF="node7.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html136" HREF="node9.html">EXTFEL extracts an event </A>
+<B>Up:</B> <A NAME="tex2html134" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html128" HREF="node7.html">DEBLOCK suppresses blocking of </A>
+<BR> <P>
+<H1><A NAME="SECTION00170000000000000000">ENDSIMUL ends the simulation at the end of the actual event</A></H1>
+<P>
+ Syntax:
+ <PRE>    ENDSIMUL;</PRE>
+ It is used to stop the simulation run. When it is executed, the actual
+ event execution is completed and the simulation run is terminated.<P>
+   <B>This procedure can be used in nodes of any type</B>.<P>
+ Examples:
+<P>
+ <PRE>     Pop := Pop + 1; IF Pop = 5041 THEN ENDSIMUL;
+      WRITELN('Polis population is ', Pop); PAUSE;</PRE>
+ When this code is executed, the written message is displayed and the
+ operation pauses until a key is pressed. If, when the code is executed,
+ the value of <code>Pop</code> is 5040, after this pause, the
+ simulation run finishes.
+ <PRE>Result (A) :: WRITELN('Maximum Obtained ', MaxProfit: 8: 2);
+                    WRITELN('Press C to continue; any other to finish ');
+                    Ch := READKEY;
+                    IF (Ch = 'c') OR (Ch = 'C') 
+                    THEN BEGIN ACT(StartSearch, 0); ACT(Result, 14400) END
+                    ELSE ENDSIMUL;</PRE>
+  When the node <code>Result</code> is activated, the value of
+ <code>MaxProfit</code> is displayed.
+ The message 
+<PRE> Press C to continue; any other to finish</PRE>
+ appears, and
+ the computer stops waiting for the pressing of a key. If this is C or
+ c the <code>StartSearch</code> node is activated and the simulation
+ continues. The node <code>Result</code> is scheduled for a new
+ activation 14400 units of time afterwards. If other key is
+ pressed the simulation ends.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

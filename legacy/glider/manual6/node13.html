@@ -1,0 +1,143 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>INTI allows interactive change of data</TITLE>
+<META NAME="description" CONTENT="INTI allows interactive change of data">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html193" HREF="node14.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html191" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html185" HREF="node12.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html194" HREF="node14.html">IT schedules next activation </A>
+<B>Up:</B> <A NAME="tex2html192" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html186" HREF="node12.html">GRAPH draws graphics during </A>
+<BR> <P>
+<H1><A NAME="SECTION001120000000000000000">INTI allows interactive change of data</A></H1>
+<P>
+ Syntax:
+ <PRE>    INTI &lt;variable&gt;: &lt;format&gt;: &lt;title&gt;;
+    INTI &lt;list of GFUNCTIONS&gt;;</PRE>
+     This instruction allows the interactive modification of initialized
+     data. <P>
+     <code>&lt;variable&gt;</code> is the name of a simple or indexed (with
+     only one index) arithmetical variable.<P>
+     If the variable has an index the name must be followed by: <P>
+    [<code>&lt;lowest value&gt;</code> .. <code>&lt;highest value&gt;</code>] that indicates the
+    range of the array to be changed.<P>
+     <code>&lt;format&gt;</code> consists of two integers
+              <code>&lt;number of places&gt;</code>: <code>&lt;number of decimals&gt;</code>. This
+              defines the format of the values presented to the user.<P>
+     <code>&lt;title&gt;</code> is a string of characters without ; or apostrophes
+             that contains a description of the variable.<P>
+<B>This instruction may be used in the INIT and NETWORK but
+     never within GLIDER instructions or I/O instructions.</B>
+<P>
+     Examples:
+<OL><LI>      <PRE>       INIT
+       -------------------
+       Alfa := 1.058;
+       -------------------
+       INTI Alfa: 9: 2: Scattering angle ;</PRE>     
+     When this instruction is executed, Alfa must have an assigned
+     value. Let it be 1.058 As it appears in the INIT section
+     (see chapter 3), it will
+     appear before the simulation in the screen:
+           <PRE>     Scattering angle     1.06       
+     C to continue, other to modify</PRE>
+     If C (or c) is pressed, nothing is done and the execution continues.
+     If another key is pressed, it appears: 
+      <PRE>     Scattering angle</PRE>
+     The user must write the new value and press enter. For example,
+     if 1.2 is written, then the following appears:  
+      <PRE>     Scattering angle     1.20
+     C to continue, other to modify</PRE>
+     The user may change this value again. When C or c is pressed,
+     the variable Alfa takes the last assigned value.<LI>      <PRE>        ASSI Temp[1..5] := (899.221, 700.037, 988.111, 655.15, 408.599);
+        INTI Temp[1..5]: 8: 2: Furnaces Temperatures;</PRE>
+        When INTI is executed, it appears in the screen:
+       <PRE>        Furnaces Temperatures
+             1       2       3       4       5
+        899.22  700.04  988.11  655.20   408.60
+
+        C to continue, other to modify</PRE>
+        If the user press C or c, it appears:
+        <PRE>        Modify number</PRE>
+The user must indicate the number (1 to 5) to be modified.
+        The system asks for the new value. The system rewrites the
+        array modified and asks for new modifications until
+        C or c is pressed.                           
+<P>
+     See examples 1, 6, 8, 9, 10, 13, 14, 16, 18, 19 (GLIDER examples book).<LI>     The second form of this instruction allows the interactive
+     modification of functions defined by the user as GFUNCTIONS.
+     The mouse must be installed to use this option.<BR> 
+     See example 21 (GLIDER examples book).
+<P>
+     Example:   
+ <PRE>    INIT
+    ---------------------------------------------
+     Poli := 0, 20 / 35, 50 / 45, 70 / 60, 45 / 75, 42 / 100, 50;
+     Spli1 := 0, 20 / 45, 80 / 100, 30;
+     Spli2 := 0, 1 / 5, 10 / 10, 40 / 20, 20 / 40, 30 / 70, 50 / 100, 60;
+     Spli3 := 0, 10 / 20, 40 / 30, 70 / 40, 50 / 70, 30 / 80, 50 / 100, 60;
+     Esca := 0, 20 / 35, 40 / 45, 60 / 60, 45 / 90, 42 / 100, 50;
+     FrecR := 1, 2.5 / 2.3, 4 / 3.2, 3.1;
+     FrecA := 2, 6.5 / 5, 2.3 / 7, 1.1 /9, 2.7;
+     DiscoN := 2, 6.5 / 5, 2.3 / 7, 1.1 / 9,2. 7;
+     DiscoA := Aa, 5 / Bb, 3 / Cc, 4 / Dd, 7;
+     DiscoR := 4.1, 2.2 / 5.3, 4.5 / 6.1, 4.4 / 7.7, 5.5;
+     -----------------------------------------------
+     INTI FrecR, Poli, Esca, Spli1, Spli2, Spli3, FrecA,
+          DiscoN, DiscoA, DiscoR;
+     _______________________________________________
+     TYPE Letters = (Aa, Bb, Cc, Dd);
+     VAR Let: Letters;
+     GFUNCTIONS Poli POLYG (REAL): REAL: 7;
+             Spli1 SPLINE(REAL): REAL: 5;
+             Spli2 SPLINE(REAL): REAL: 10;
+             Spli3 SPLINE(REAL): REAL: 10;
+             Esca STAIR (REAL): REAL: 7;
+             FrecR FREQ (REAL): REAL: 8;
+             FrecA FREQ (INTEGER): REAL: 8;
+             DiscoN DISC (INTEGER): REAL: 11;
+             DiscoA DISC (Letters): REAL: 11;
+             DiscoR DISC (REAL): REAL: 10;</PRE>
+ When the INTI is executed, a graph of <code>Poli</code> appears on the screen.
+  If the user press 2 in the mouse, the system continues displaying
+  the graph of <code>Spli1</code>. The XY points indicated in the program are
+  shown as small circles and the curve is plotted.
+  When a graph is shown and the user press 1 in the mouse with
+  the cursor in a point, the following cases may occur:<P>
+  a) The cursor is on a point of the function. For instance in
+  the <code>Spli1</code> the cursor is in X = 45 Y = 80 (or within the circle at
+   this point). Then this point is deleted and a new graphic without
+   it appears.<P>
+  b) The cursor is very near in  X to one of the points
+  but with a different ordinate (Y). For instance in X = 45.003 Y = 63.5
+  in the example <code>Spli1</code>. Then the old near X remains but the old Y
+  is substituted by the new one. In the example the point (45, 80) is
+  replaced by (45, 63.5). The new graph is displayed. <P>
+  c) The cursor is clearly away from all XY defined points. Then
+  if the X is REAL, a new point is introduced. If the X is scalar
+  or INTEGER the Y is assigned to the nearest X; the Y is changed but
+  no new X is introduced. For instance, in the case of the <code>DiscoA</code>
+  function, if the cursor is in a position between Aa and Bb but
+  near of the Bb and the Y is 7.2, then the point (Bb, 3) is replaced
+  by the (Bb, 7.2). The new graph is displayed.   <P>
+  The user can introduce many changes one by one, but the total
+  number of points cannot exceed the maximum declared. In the
+  example, only up to 2 points can be added to <code>Spli1</code>.
+  When 2 is pressed to change to the next graphic, the user has the
+  option of storing the new values in a file.
+</OL><HR><A NAME="tex2html193" HREF="node14.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html191" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html185" HREF="node12.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html194" HREF="node14.html">IT schedules next activation </A>
+<B>Up:</B> <A NAME="tex2html192" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html186" HREF="node12.html">GRAPH draws graphics during </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

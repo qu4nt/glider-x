@@ -1,0 +1,136 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>ASSEMBLE assembles messages in a representative message</TITLE>
+<META NAME="description" CONTENT="ASSEMBLE assembles messages in a representative message">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html83" HREF="node3.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html81" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html75" HREF="node1.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html84" HREF="node3.html">ASSI assigns values to </A>
+<B>Up:</B> <A NAME="tex2html82" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html76" HREF="node1.html">INSTRUCTIONS</A>
+<BR> <P>
+<H1><A NAME="SECTION00110000000000000000">ASSEMBLE assembles messages in a representative message</A></H1>
+<P>
+ Syntax:
+ <PRE>    ASSEMBLE( | ELIM | FIRST | NEW |, |&lt;integer value&gt; | ALL|, |&lt;logic expression&gt;
+              | EQUFIELD(&lt;field&gt;) | ) &lt;associated instruction&gt;;</PRE>
+ The ASSEMBLE instruction is used to join a set of messages that
+ came to a node, maybe at different times, and to represent the set
+ by only one message, named representant. 
+ The <B>representant</B> may be the first assembled or
+ a new message. <B>Represented messages</B> may be deleted or
+ maintained in a list for  further disassembling. 
+ The associated instruction must contain a SENDTO instruction to
+ dispose of the representant.  <BR> 
+ The instruction is suited to simulate loading and transportation of
+ things, using  the representant as the transporter.
+ <P>
+<B>ASSEMBLE can be used in a node with an EL that has
+ the ability to send messages (nodes of G, L, D, and general type
+ with EL).</B> 
+<P>When this instruction is executed, the EL is scanned from the
+ beginning. Each message (comparing message) is compared with those
+ (compared messages) that follow it. The first comparing message
+ is the first one in the EL. The values of the fields
+ of the comparing message are in the <code>field variables</code>.
+ Those of the
+ compared message are put in the <code>O_&lt;variables&gt;</code>.
+ The comparison
+ consists in the evaluation of the <code>&lt;logic expression&gt;</code> that may include
+ <code>field variables</code> of the comparing
+ messages, <code>O_&lt;variables&gt;</code> of
+ the compared message, and any other type of variables and
+ constants. If the expression is TRUE both, the comparing and
+ compared messages, are <B>candidates</B> to be assembled. When all
+ messages are compared, the second message in the EL is taken
+ as the new comparing message, which is compared with those
+ that follow it. The process is repeated so that all the
+ possible comparisons are made. If at any point of the process a number of
+ candidates  reach the value expressed by <code>&lt;integer value&gt;</code>, the
+ assemble is successful. Then, the assembled messages are taken
+ out of the list and  the <code>&lt;associated instruction&gt;</code> is executed.
+ The whole process is then repeated to see if another successful
+ assemble group of the required size is possible with the
+ remaining messages. <BR> 
+ If the parameter ALL is used, there is not limit for the
+ assembled set.<BR> 
+ If the <code>&lt;logical expression&gt;</code> is reduced to the
+ constant TRUE, the messages are unconditionally assembled
+ up to the specified number (or all the messages if ALL is used). <BR> 
+ If there is not successful assemble at all, nothing is done and
+ the <code>&lt;associated instruction&gt;</code> is not executed. <BR> 
+ If the function  <code>EQUFIELD(&lt;field&gt;)</code> is used instead of the
+ <code>&lt;logical condition&gt;</code>,  the messages, which have the
+ same values on  that field, are assembled.<BR> 
+ In all cases, it is assumed that all the messages in the EL have the
+ fields that are used by the assembling  conditions. <BR> 
+ Which message is the representant and the fate of the
+ assembled messages depends on the first parameter:
+<P>
+ <UL><LI> ELIM indicates that the representant is the first of the
+ assembled group and the remaining of the group are eliminated.<LI> FIRST indicates that the representant is the first of the
+ assembled group and the rest are put in an assembled list
+ pointed by the representant. This allows the retrieval of
+ them by a DEASSEMBLE instruction. If the representant
+ has yet an assembled list from a previous assemble process,
+ the new assembled messages are added to this list.<LI> NEW indicates that a new message is created as representant
+ of the assembled group. The values of its fields are copied
+ from the first of the group, but they can be changed in the
+  <code>&lt;associated</code> <code> instruction&gt;</code>. This new message points to the
+ assembled list so that it may be later retrieved through a
+ DEASSEMBLE instruction.
+ </UL>
+ The <code>&lt;associated instruction&gt;</code>, executed for each
+ successful assemble, may have instructions to change the
+ fields of the representant (assigning values to field
+ variables) and must have a SENDTO instruction to dispose
+ of the representant. Note that this <code>&lt;associated</code>
+<code> instruction&gt;</code>
+ may change the values of variables in the <code>&lt;logical condition&gt;</code>
+ and in the <code>&lt;integer value&gt;</code> so changing the assemble
+ conditions for the next group or for a new execution of the
+ ASSEMBLE instruction. Assembled messages cannot be changed.
+ If there was some successful assemble the variable SYNC is
+ put to TRUE, otherwise it is put to FALSE. <BR> 
+See the instruction SYNCHRONIZE (6.26).
+<P>
+ Examples:
+<OL><LI>  <PRE>    Unite_Parts :: ASSEMBLE(ELIM, 3, EQUFIELD(Typed))
+                   BEGIN Status := Finished, SENDTO(Paint) END;</PRE>
+<P>
+  Groups of three messages with equal values in
+  the field <code>Typed</code> are sought for. When a group is found, the first
+  message is marked as <code>Finished</code> in its field <code>Status</code> and sent
+  to the EL of the node Paint. The other two messages of the
+  group are deleted. The node <code>Unite_Parts</code> is of the common type. <BR><LI>  <PRE>    FormGroups (G) :: ASSEMBLE(FIRST, N,(Age &gt; 10) AND (O_Age &gt; 10))
+                      BEGIN Leader := TRUE; SENDTO(Tour) END;
+                      IF NOT SYNC AND (N &gt; 2) THEN N := N - 1;</PRE>
+  The process attempts to form groups of size <code>N</code>
+  (whose value was defined elsewhere) of messages with the
+  value of the field <code>Age &gt; 10</code>. When a group is found, the
+  first one is marked putting to TRUE its field <code>Leader</code> and sent
+  to the node <code>Tour</code>, keeping a point to the assembled messages.
+  All the possible groups of this size are formed by the
+  ASSEMBLE instruction. When the instruction is finished, as the 
+node is of G type, the process is repeated if the EL
+  is not empty starting again for the first message of the EL.
+  When an attempt to form groups is not successful, the variable
+  SYNC is put to FALSE by the ASSEMBLE instruction and the size
+  of the sought group is reduced by one. The process is
+  repeated until groups of size two are sought for. 
+</OL><HR><A NAME="tex2html83" HREF="node3.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html81" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html75" HREF="node1.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html84" HREF="node3.html">ASSI assigns values to </A>
+<B>Up:</B> <A NAME="tex2html82" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html76" HREF="node1.html">INSTRUCTIONS</A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

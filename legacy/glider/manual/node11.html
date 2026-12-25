@@ -1,0 +1,73 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Standard Statistics</TITLE>
+<META NAME="description" CONTENT="Standard Statistics">
+<META NAME="keywords" CONTENT="manual">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html169" HREF="node12.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html167" HREF="node8.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html163" HREF="node10.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html171" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html170" HREF="node12.html">Example 2. Port with </A>
+<B>Up:</B> <A NAME="tex2html168" HREF="node8.html">Example 1: Simple Serving </A>
+<B> Previous:</B> <A NAME="tex2html164" HREF="node10.html">Trace of the operations</A>
+<BR> <P>
+<H2><A NAME="SECTION00243000000000000000">Standard Statistics</A></H2>
+<P>
+When required by the declaration STATISTICS, the GLIDER
+produces an output with statistics of nodes and variables.
+This statistics are always displayed at the end of the simulation,
+but they can be shown at any time during the run by program indication
+or by an operator interruption that calls the Run Interactive Menu.
+Statistics for one run of the simulation example follows:
+<P>
+<PRE>Basic Experiment
+Time    1000.00 Time Stat.   1000.00  Replication    1  22/ 2/1996 11h 53m 27s
+Elapsed time  0h  0m  3.2s
+Nod/Ind Ant/Li #Ent Lgth   Max    Mean    Dev   MaxSt   MeanSt    Dev    T.Free
+ENTRY
+   1 # Gen.     287
+WINDOW
+   1 EL         287   23    31 19.6351 7.42638 121.549 64.6315 33.9571      0.4
+     IL         264    1     1 1.00000     0.0 5.89579 3.78773 0.78256      0.0
+EXIT
+   1 EL         263    0     1     0.0     0.0     0.0     0.0     0.0   1000.0
+  Time in System: Mean  73.7248   Dev.  29.8822   Max.  124.650   Min.  4.40897
+
+
+Var/Ind                 Mean(t) Dev.(t)    Max.    Min. Mean(v) Dev.(v)  Actual
+    U_WINDOW  1         1.00000     0.0 1.00000     0.0 0.50095 0.50000 1.00000</PRE>
+<P>
+ The title of the experiment is by default ``Basic Experiment&quot;. The
+ user can put other titles by program (see instruction TITLE, 6.27) or from
+ the Menu.<P>
+ The total simulation time and the last time in which the
+ Statistics were cleared (see procedure CLRSTAT, 7.4) are also shown. <P>
+ If replications of the experiment are asked for, the number of the
+ replication is given. <P>
+ The date and time of the beginning of the
+ execution and the computing time spent in the
+ simulation are also recorded.<P>
+ For the I type nodes the number of generated messages is shown. <P>
+ For each EL and IL the number of entries, the actual length and
+ the maximum length are displayed. The statistics show the mean
+ length and its deviation, the maximum and mean waiting time of the
+ messages in the list, its deviation and the time that the list
+ remained empty.<P>
+ For the E type nodes the mean time in the system of the messages
+ destroyed at the node and its deviation are recorded.<P>
+ In this example only the used time of the resources
+ are displayed, because no other variables in the STATISTICS were
+ requested.  The statistics given are the mean and deviation of
+ the variables as a function of time, the maximum and minimum values,
+ the mean and deviation of the values and the actual (final) value. 
+<BR> <HR>
+<P><ADDRESS>
+<I>Marta Sananes-Domingo <BR>
+Fri Mar 17 10:05:26 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

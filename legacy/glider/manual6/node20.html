@@ -1,0 +1,71 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>RELEASE manages the message released in a R type node</TITLE>
+<META NAME="description" CONTENT="RELEASE manages the message released in a R type node">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html263" HREF="node21.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html261" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html255" HREF="node19.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html264" HREF="node21.html">REPORT allows to write </A>
+<B>Up:</B> <A NAME="tex2html262" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html256" HREF="node19.html">REL takes a message </A>
+<BR> <P>
+<H1><A NAME="SECTION001190000000000000000">RELEASE manages the message released in a R type node</A></H1>
+<P>
+  Syntax:
+  <PRE>    RELEASE / ALL / &lt;associated instruction&gt;;</PRE>
+ This instruction is used to manage the messages that abandon the
+ IL of a R type node, when the scheduled time is over. It is used
+ when the default disposition of the message is not desired. The user
+ may program a different procedure in the <code>&lt;associated instruction&gt;</code>.
+ This may includes changes in the fields, conditional sending to
+ different nodes, and a NOTFREE instruction to inhibit the freeing
+ of the used resource. It may also contain common GLIDER instructions
+ and procedures, but their associated instructions must not contain
+ GLIDER instructions with associated instructions.<P>
+ The instruction, when it is used, must be the first in the code of
+ the node. It is executed only if the node is activated by an event.
+ The execution is not repeated during the scanning of the network. <P>
+ When the instruction is executed, a scanning of the IL starts, looking
+ for a message with the exit time of the IL (that is recorded in the
+ field XT). If such a message is not found, an error condition occurs.
+ If it is found, its fields are passed to the corresponding field variables
+ and the <code>&lt;associated instruction&gt;</code> is executed. This instruction
+ must execute a SENDTO instruction to dispose of the message.<P>
+ In the process (unless NOTFREE is used) a quantity of resource
+ is freed that is equal to the value of the USE parameter of the message.
+ So, the variable <code>F_&lt;node&gt;</code> is increased by USE
+ and  <code>U_&lt;node&gt;</code> is
+ decreased by USE. If the capacity of the resource is the constant
+ MAXREAL, the resource is considered of infinite capacity and no change
+ in those variables is made. <P>
+ If the ALL parameter is used, the search for other messages with the
+ same XT continues until all of them are processed. <P>
+ <B>This instruction can be used in R type nodes</B>.
+ <P>
+ Example:
+  <PRE>       Physician (R) ::
+        RELEASE BEGIN Revised := TRUE; SENDTO(Treatment[Disease]) END;
+        STAY:=TRIA(4, 6, 9);</PRE>
+  Messages (patients) that leave the node <code>Physician</code> after
+  completing its scheduled time of attention (given at the entrance
+  by the instruction STAY) are tagged putting TRUE its field <code>Revised</code>.
+  Then they are sent to one node of the multiple node <code>Treatment</code>
+  according the value of their field <code>Disease</code>.<P>
+ See examples 9 and 13 (GLIDER examples book).
+<P>
+<HR><A NAME="tex2html263" HREF="node21.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html261" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html255" HREF="node19.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html264" HREF="node21.html">REPORT allows to write </A>
+<B>Up:</B> <A NAME="tex2html262" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html256" HREF="node19.html">REL takes a message </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

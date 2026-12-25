@@ -1,0 +1,41 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="STAT displays the statistics">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>STAT displays the statistics</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html265" HREF="node22.html"></a><a href="node22.html" NAME="tex2html265"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html263" HREF="node1.html"></a><a href="node1.html" NAME="tex2html263"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html257" HREF="node20.html"></a><a href="node20.html" NAME="tex2html257"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html266" HREF="node22.html"></a></b><a href="node22.html" NAME="tex2html266">STOPSCAN
+stops the scanning </a><b>Up:<a NAME="tex2html264" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html264">PROCEDURES</a><b>Previous:<a NAME="tex2html258" HREF="node20.html"></a></b><a href="node20.html" NAME="tex2html258">SORT
+sorts a list</a>
+<h1>
+<a NAME="SECTION001200000000000000000"></a>STAT displays the statistics</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; STAT;</pre>
+It is used to display the standard statistics during the simulation run.
+<p>&nbsp;<b>This procedure can be used in nodes of any type</b>.
+<p>&nbsp;Examples:
+<pre>&nbsp;&nbsp;&nbsp;&nbsp; WriteStat (a) :: IT := 100;</pre>
+Statistics are display each 100 units of time. The node <tt>WriteStat</tt>
+must be activated from outside the first time.
+<pre>&nbsp;&nbsp;&nbsp; Rep (G) :: IF Reports and (EL_Memory > 20) then STAT; Sendto(DEC);</pre>
+Each time a message with the field <tt>Reports</tt> equal to TRUE arrive
+and the queue in node <tt>Memory</tt> is greater than 20, the statistics
+are shown.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>

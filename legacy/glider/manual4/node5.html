@@ -1,0 +1,50 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Function</TITLE>
+<META NAME="description" CONTENT="Function">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html185" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html183" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html177" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html186" HREF="node6.html">Relation with other nodes</A>
+<B>Up:</B> <A NAME="tex2html184" HREF="node2.html">I (Input) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html178" HREF="node4.html">Activation</A>
+<BR> <P>
+<H2><A NAME="SECTION00113000000000000000">Function</A></H2>
+ When activated:
+<P>
+  <OL><LI> If there is an IT instruction, a next activation of the node
+  is scheduled to happen at the time TIME + IT.<LI> A message is generated that always
+  contains the default fields:
+  <UL><LI> GT Generation Time: contains the value of TIME at the generation.<LI> USE quantity of resource to be used in node R. Initialized to 1
+  as default value.<LI> ET to put the time of entrance in a list (EL or IL).<LI> XT to put the time of future exit from a list (EL or IL).<LI> NUMBER number of the message generated in the node.<LI> NODE name of the node.
+  </UL>
+<P>
+  The user can change the USE by a USE instruction.<BR> 
+  NUMBER, NODE and GT remain constant.   <BR> 
+  ET are changed by the GLIDER system each time the message
+  enters a list. <BR> 
+  XT is updated each time the message enters a IL and a departure time
+  from it is scheduled.<LI> The user's instructions are processed. These may usually
+        be  assignation of values to the message fields and SENDTO
+        instructions to the message to other nodes (one and only one
+        SENDTO is to be executed). <BR> 
+        Assignation of values to the fields are made by assigning
+        values to the corresponding field variables.
+        If there is not a SENDTO instruction in the code,
+        the message is automatically sent to the successor node. If
+        there are more than one successor, a copy is sent
+        to each successor.<LI> Before the sending of the message the actual values of the
+        field variables are passed to the message fields.
+  </OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

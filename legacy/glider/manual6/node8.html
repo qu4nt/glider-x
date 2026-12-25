@@ -1,0 +1,50 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>DOEVENT permits instruction execution only once in the event</TITLE>
+<META NAME="description" CONTENT="DOEVENT permits instruction execution only once in the event">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html143" HREF="node9.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html141" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html135" HREF="node7.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html144" HREF="node9.html">DONODE prevents instruction execution </A>
+<B>Up:</B> <A NAME="tex2html142" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html136" HREF="node7.html">DISASSEMBLE disassembles assembled messages</A>
+<BR> <P>
+<H1><A NAME="SECTION00170000000000000000">DOEVENT permits instruction execution only once in the event</A></H1>
+<P>
+ Syntax:
+ <PRE>    DOEVENT &lt;associated instruction&gt;;</PRE>
+   DOEVENT is used to avoid repeated executions
+   of an instruction or a set of instructions caused by repeated
+   scanning of the network.<BR> 
+   When this instruction is executed, the
+   <code>&lt;associated instruction&gt;</code> is only executed in the first
+   scanning of the nodes during an event. <BR> 
+  In a multiple node the effect occurs for all the nodes.  See instruction DONODE (6.8).
+<P>
+   <B>This instruction can be used in any type of node</B>.<P>
+    Example:
+ <PRE>        MainGate (G) ::
+              DOEVENT N := 0;
+               IF Apt AND (IL(EL_Work) &lt; 10)
+                THEN BEGIN SENDTO(Work); N := N + 1; STOPSCAN END;</PRE>
+    Messages in the EL of <code>MainGate</code> with the field <code>A = TRUE</code>
+   are sent to <code>Work</code>, one in each revision of the node (because
+   of the STOPSCAN procedure. see 7.21). This is
+   made so to check the length of the <code>IL_Work</code>. The number of
+   messages sent in the event is registered in the variable <code>N</code>.
+   The DOEVENT avoids repeated initializations to 0 in the
+   successive sending.
+<P>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

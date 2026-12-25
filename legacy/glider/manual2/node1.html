@@ -1,0 +1,97 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>DECLARATIONS</TITLE>
+<META NAME="description" CONTENT="DECLARATIONS">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html30" HREF="node2.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html28" HREF="index.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html22" HREF="index.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html31" HREF="node2.html">TYPE </A>
+<B>Up:</B> <A NAME="tex2html29" HREF="index.html">No Title</A>
+<B> Previous:</B> <A NAME="tex2html23" HREF="index.html">No Title</A>
+<BR> <P>
+<H1><A NAME="SECTION00100000000000000000">DECLARATIONS</A></H1>
+<P>
+  A GLIDER program uses variables of different types. 
+  GLIDER includes definitions for certain types, variables, constants,
+  functions and procedures required for general processing.
+  Others are also system defined to meet special requirements of
+  particular models.<P>
+  Besides, users may define types, variables, constants,
+  functions and procedures needed to program their models. Other
+  instances of language elements may also be defined: messages,
+  functions given by pairs of values, frequency tables,
+  data base tables, and needed statistics.<P>
+  All user's variables must be explicitly declared, as mandatory in Pascal. 
+  <P>
+  The names assigned to types, variables, constants, functions and procedures
+  are called <B>identifiers</B>. They are strings of at most
+  twelve characters, including letters, numbers and the sign _ . The
+  first character in the identifier must be a letter. GLIDER is case
+  insensitive <A NAME="tex2html1" HREF="footnode.html#110"><IMG  ALIGN=BOTTOM ALT="gif" SRC="foot_motif.gif"></A>,
+  so Water_Temp and WATER_temp are the same variable. <P>
+  A declared identifier must not duplicate any system or previously user 
+  defined identifier. See Chapter 9 for a list of system defined identifiers.
+  <P>
+  The declaration section begins with the separator <B>DECL</B> as 
+  the first word of a line. 
+  Identifiers are declared in the following subsections of the DECL section,
+  according to their element class:
+  <PRE><TT> 
+   1. <B>TYPE</B>            		types
+<P>
+   2. <B>CONST</B>           		constants
+<P>
+   3. <B>VAR</B>             		variables
+<P>
+   4. <B>NODES</B>           		nodes
+<P>
+   5. <B>MESSAGES</B>        		messages
+<P>
+   6. <B>GFUNCTIONS</B>      		user's functions defined by values
+<P>
+   7. <B>TABLES</B>          		frequency tables
+<P>
+   8. <B>DBTABLES</B>        		tables from a data based system
+<P>
+   9. <B>PROCEDURES</B>      		user's built procedures and functions
+<P>
+   10. <B>STATISTICS</B>     		required from nodes and variables
+<P>
+</TT></PRE>
+  A declaration consists of the name of the element class (one of the above)
+  followed by  identifier declarations, according to the syntax described
+  in the following sections. <P>
+<P>
+<BR> <HR>
+<UL> 
+<LI> <A NAME="tex2html32" HREF="node2.html#SECTION00110000000000000000">TYPE </A>
+<UL> 
+<LI> <A NAME="tex2html33" HREF="node3.html#SECTION00111000000000000000">Simple types</A>
+<LI> <A NAME="tex2html34" HREF="node4.html#SECTION00112000000000000000">Pointer types</A>
+<LI> <A NAME="tex2html35" HREF="node5.html#SECTION00113000000000000000">Structured types</A>
+<LI> <A NAME="tex2html36" HREF="node6.html#SECTION00114000000000000000">String types</A>
+<LI> <A NAME="tex2html37" HREF="node7.html#SECTION00115000000000000000">Procedural types</A>
+</UL> 
+<LI> <A NAME="tex2html38" HREF="node8.html#SECTION00120000000000000000">CONST </A>
+<LI> <A NAME="tex2html39" HREF="node9.html#SECTION00130000000000000000">VAR </A>
+<LI> <A NAME="tex2html40" HREF="node10.html#SECTION00140000000000000000">NODES</A>
+<LI> <A NAME="tex2html41" HREF="node11.html#SECTION00150000000000000000">MESSAGES </A>
+<LI> <A NAME="tex2html42" HREF="node12.html#SECTION00160000000000000000">GFUNCTIONS</A>
+<LI> <A NAME="tex2html43" HREF="node13.html#SECTION00170000000000000000">TABLES</A>
+<LI> <A NAME="tex2html44" HREF="node14.html#SECTION00180000000000000000">DBTABLES </A>
+<LI> <A NAME="tex2html45" HREF="node15.html#SECTION00190000000000000000">PROCEDURES </A>
+<LI> <A NAME="tex2html46" HREF="node16.html#SECTION001100000000000000000">STATISTICS </A>
+</UL>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

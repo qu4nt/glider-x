@@ -1,0 +1,65 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Examples</TITLE>
+<META NAME="description" CONTENT="Examples">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html361" HREF="node23.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html359" HREF="node16.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html355" HREF="node21.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html362" HREF="node23.html">R (Resource) type nodes</A>
+<B>Up:</B> <A NAME="tex2html360" HREF="node16.html">G (Gate) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html356" HREF="node21.html">Indexes</A>
+<BR> <P>
+<H2><A NAME="SECTION00136000000000000000">Examples</A></H2>
+<P>
+<OL><LI> <code>G::</code>
+  <P>
+   When activated, this node scans the EL and nothing is made. From
+   other nodes it is possible to extract and modify the messages of
+   its EL.<LI>   <PRE>   Inspect (G) Sale, Repair :: IF Defect
+                                THEN BEGIN STOPSCAN; SENDTO(Repair) END
+                                ELSE SENDTO(Sale);</PRE>
+<P>
+   If the boolean field <code>Defect</code> of the message (article) is TRUE,
+   the examination of the list stops and the message is sent to
+   <code>Repair</code>. Otherwise, it is sent to <code>Sale</code>. In the first case,
+   the scan is stopped (will continue in the next activation during
+   the same event); in the second case, the scan continues.
+   Note that the STOPSCAN must be used only if it is necessary
+   (see next example) because it increases the processing time
+   by repeating the scanning of the network.<LI>   <PRE>    Semaf (G) Street :: STATE BEGIN Green := NOT Green; IT := 25 END;
+                        IF (LL(IL_Street) &lt; 20) AND Green
+                        THEN SENDTO(Street); STOPSCAN;</PRE>
+<P>
+   Each 25 units of time the boolean variable <code>Green</code>  changes
+   its true value. The node allows the messages (cars) to pass if
+   <code>Green</code> is true and the IL of the successor node
+   <code>Street</code> has less than 20 messages.
+   When a message passes, the scanning of the EL is stopped to allow
+   the change in the IL of <code>Street</code>. Without the STOPSCAN more than 20
+   messages would be sent to <code>Street</code>. On the other hand,
+   if the condition 
+   is not fulfilled stopping of the scan avoids unnecessary examination
+   of the EL. Eventually, future changes in the IL of <code>Street</code> will
+   produce a network scanning an a new activation of <code>Semaf</code>.<LI>   <PRE>    Control (G) Machine[INO] :: SENDTO(Machine[FREE]);</PRE>
+   The message (object to be processed) is sent to the first free
+   <code>Machine</code> (with free capacity). If there is no free
+   <code>Machine</code>, the message remains in the EL of <code>Control</code>.<LI>   <PRE>    Selection (G) ::
+           IF (Typ = Special) AND First
+            THEN BEGIN SENDTO(Depot); BEGINSCAN; First := FALSE END
+            ELSE IF NOT First THEN SENDTO(Depot);</PRE>
+    Among the messages in the EL of <code>Selection</code> there is one and only
+    one with the field <code>Typ = Special</code>. Only after it passes, all the others
+    may pass. The boolean variable <code>First</code> is originally TRUE.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,43 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Compilation Details</TITLE>
+<META NAME="description" CONTENT="Compilation Details">
+<META NAME="keywords" CONTENT="manual">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html211" HREF="node16.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html209" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html205" HREF="node14.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html213" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html212" HREF="node16.html">  About this document </A>
+<B>Up:</B> <A NAME="tex2html210" HREF="node2.html">INTRODUCTION</A>
+<B> Previous:</B> <A NAME="tex2html206" HREF="node14.html">Standard Statistics</A>
+<BR> <P>
+<H1><A NAME="SECTION00260000000000000000">Compilation Details</A></H1>
+<P>
+Although compiling details are transparent to users
+some information may be useful. <P>
+The source program is written in a file. It is read and
+processed by the GLIDER compiler
+that translates it to several units of Pascal code. <P>
+The program code of the nodes are translated into procedures.
+The messages are translated
+into records that may have different structures, according to the fields
+declared in the MESSAGES declarations. The actual items that are in the
+ELs and ILs are fixed structure records (for all kinds of messages)
+called <B>indicators</B> of messages. They have pointers to the true
+messages, and some auxiliary fields: number of the message, original
+node name and pointer to the following indicator in the list (or NIL
+if it is the last).  <P>
+The program so produced by the GLIDER compiler may be then compiled and
+executed by a Pascal system.
+<P>
+<BR> <HR>
+<P><ADDRESS>
+<I>Marta Sananes-Domingo <BR>
+Fri Mar 17 10:05:26 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

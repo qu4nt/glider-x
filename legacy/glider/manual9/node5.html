@@ -1,0 +1,57 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="Control and state variables">
+   <meta name="keywords" content="manual9">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>Control and state variables</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual9.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html97" HREF="node6.html"></a><a href="node6.html" NAME="tex2html97"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html95" HREF="node1.html"></a><a href="node1.html" NAME="tex2html95"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html89" HREF="node4.html"></a><a href="node4.html" NAME="tex2html89"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html98" HREF="node6.html"></a></b><a href="node6.html" NAME="tex2html98">Node
+dependent variables</a><b>Up:<a NAME="tex2html96" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html96">RESERVED
+WORDS</a><b>Previous:<a NAME="tex2html90" HREF="node4.html"></a></b><a href="node4.html" NAME="tex2html90">Indexed
+node variable</a>
+<h1>
+<a NAME="SECTION00140000000000000000"></a>Control and state variables</h1>
+
+<ul>
+<li>
+<b>ICOPY</b> integer; number of the copy produced by a COPYMESS instruction.</li>
+
+<li>
+&nbsp;<b>EXTREL</b> boolean; TRUE if there was extraction of messages by
+an instruction REL.</li>
+
+<li>
+&nbsp;<b>SYNC</b> boolean; TRUE if there was assembling or synchronization
+of messages by ASSEMBLE or SYNCHRONIZE instructions.</li>
+
+<li>
+&nbsp;<b>SENT</b> boolean; TRUE if a SENDTO was executed.</li>
+
+<li>
+&nbsp;<b>RND[&lt;<i>integer</i>>]</b> real; index from 1 to 10; is the
+actual value of the random number between 0 and 1 of the stream given by
+the index.</li>
+
+<li>
+&nbsp;<b>RN[&lt;<i>integer</i>>]</b> real; index from 1 to 10, is the actual
+value of the random number (between 1 and the module 21474836647) of the
+stream given by the index. Its initial value is the seed of the stream.
+This value can be changed by the user.</li>
+</ul>
+
+<p><br>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:40:46 PST 2000</i>
+</body>
+</html>

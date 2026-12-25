@@ -1,0 +1,95 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Example 2. Port with Three Types of Piers</TITLE>
+<META NAME="description" CONTENT="Example 2. Port with Three Types of Piers">
+<META NAME="keywords" CONTENT="manual">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html180" HREF="node13.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html178" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html172" HREF="node11.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html182" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html181" HREF="node13.html">Remarks about the program</A>
+<B>Up:</B> <A NAME="tex2html179" HREF="node2.html">INTRODUCTION</A>
+<B> Previous:</B> <A NAME="tex2html173" HREF="node11.html">Standard Statistics</A>
+<BR> <P>
+<H1><A NAME="SECTION00250000000000000000">Example 2. Port with Three Types of Piers</A></H1>
+<P>
+    This is the simulation of a port that has three types of piers to
+receive different types of ships:
+    <OL><LI> ships with general charge,<LI> ships that bring charge to be discharged in bulk to silos, and<LI> ships that come to be repaired.
+    </OL>
+<P>
+    The port has an entry channel in which only a ship at a time is
+    allowed to pass. The same channel is used to enter to the piers
+    and to exit, once the operation in the port is finished.
+<P>
+   <PRE>   Model of a Port.                               (C. Domingo 2/23/96)
+   Ships arrive at a port with interval times with exponential
+   distribution with mean Tbarr.
+   There are 3 types of ships. The type is selected from an empirical
+   random distribution by means of a function FTyp.
+   According to the type they go to the piers 1, 2 or 3.
+   The ships are queued before the entry channel. A ship is allowed to
+   pass only if the channel is free and the ship has a place in the pier
+   of its type.
+   The time spent in passing the channel is a fixed value TChannel.
+   In the pier the ship remains a time taken from a Gamma distribution
+   The mean TPier depends on the type. The deviation is 10\% of the mean.
+   Each ship uses only one position in the pier.
+   To the served ships the type 4 is assigned and they are sent to the
+   channel to exit the system.
+   Make a frequency table of the mean time in the system.
+   Experiment with different serving times in the piers.
+
+   NETWORK
+
+    Entrance (I) :: IT := EXPO(Tbarr); ShiTyp := FTyp;
+
+    Control(G)  :: IF (F_Pier[ShiTyp] &gt; 0) and (F_Channel &gt; 0)
+                          THEN SENDTO(Channel);
+
+    Channel (R) Pier[ShiTyp], Departure ::
+                RELEASE   IF ShiTyp = 4 THEN SENDTO(Exit)
+                                    ELSE SENDTO(Pier[ShiTyp]);
+                STAY := TChannel;
+
+    Pier (R) [1..3] Channel ::
+                STAY := GAMMA(TPier[ShiTyp], 0.1 * TPier[ShiTyp]);
+                USE := 1; ShiTyp := 4;
+
+    Departure (E) :: TinSys := TIME - GT; TAB(TinSys, TabTSys);
+
+    INIT
+     TSIM := 1200; ACT(Entrance, 0);
+     Tbarr := 4;                       (*Mean time between arrivals       *)
+     TChannel := 0.2;                  (*Time to pass the channel         *)
+     FTyp := 1, 50 / 2, 40 / 3, 10;    (*Values of frequency of types     *)
+     ASSI Pier[1..3] := (4, 2, 1);     (*Capacities of the piers          *)
+     ASSI TPier[1..3] := (20, 12, 28); (*Mean time spent in the piers     *)
+     TabTSys := 0, 15, 5;              (*Parameters of the frequency table*)
+     TITLE := 'Port. Basic experiment';
+     INTI TPier: 7: 2: Time in the Pier ;
+
+    DECL
+     VAR Tbarr, TinSys, TChannel: REAL;
+         TPier: ARRAY[1..3] OF REAL;
+         MESSAGES Entrance(ShiTyp: INTEGER);  (*structure of the messages   *)
+         TABLES TinSys: TabTSys;        (*table of frequencies for TinSys   *)
+         GFUNCTIONS  FTyp FREQ (INTEGER): REAL: 3;  (*frequency function    *)
+         STATISTICS ALLNODES;
+ END.</PRE>
+<BR> <HR>
+<UL> 
+<LI> <A NAME="tex2html183" HREF="node13.html#SECTION00251000000000000000">Remarks about the program</A>
+<LI> <A NAME="tex2html184" HREF="node14.html#SECTION00252000000000000000">Standard Statistics</A>
+</UL>
+<BR> <HR>
+<P><ADDRESS>
+<I>Marta Sananes-Domingo <BR>
+Fri Mar 17 10:05:26 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

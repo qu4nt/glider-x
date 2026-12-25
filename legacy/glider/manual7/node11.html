@@ -1,0 +1,85 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>FREE frees a resource</TITLE>
+<META NAME="description" CONTENT="FREE frees a resource">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html165" HREF="node12.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html163" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html157" HREF="node10.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html166" HREF="node12.html">LIFO puts the message </A>
+<B>Up:</B> <A NAME="tex2html164" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html158" HREF="node10.html">FIFO puts the message </A>
+<BR> <P>
+<H1><A NAME="SECTION001100000000000000000">FREE frees a resource</A></H1>
+<P>
+ Syntax:
+ <PRE>    FREE(&lt;node name&gt;);</PRE>
+ It is used to release a resource from the R type node that was left by the
+ message without releasing the resource at the leaving time (see
+ NOTFREE procedure, 7.14).
+ The quantity of resource freed from the indicated node is equal to the
+ <B>actual value</B> of the USE variable. The procedure may be executed in
+ any node when processing any message or no message at all. However, in most
+ usual applications, it is executed while processing the message that left
+ the resource without releasing the used capacity. In many applications the
+ message has to do other things, or await certain time, before the
+ abandoned resource become available.<P>
+   <B>This procedure can be used in nodes of any type</B>.<P>
+  Example:
+  <PRE>    Crane (R) Return, ProcLoad, Command::
+        RELEASE
+        IF HeapSize &gt; 0 THEN BEGIN NOTFREE; SENDTO(Return, ProcLoad) END
+                                   ELSE SENDTO(Command, ProcLoad);
+        IF F_Crane &gt;= 1 THEN
+                             BEGIN
+                                  STAY := GAMMA(MTCrane, DevTCrane);
+                                  LoadCrane := MINI(HeapSize, UNIFI(2, 3));
+                                  HeapSize := HeapSize - LoadCrane;
+                             END;
+     Return (R) Crane::
+         RELEASE BEGIN FREE(Crane); SENDTO(FIRST, Crane) END;
+         STAY := ReturnTime + TRIA(1, 2, 4);</PRE>  
+  A crane have to remove a heap of packages that may be transported
+  in groups that have, at random with the same probability, 2 or 3
+  packages. The time to handle and transport the load is taken from a
+  GAMMA distribution. When the heap is reduced to zero, the process
+  finishes and the crane is available to transport another heap when
+  that is commanded. If the remaining heap is not
+  zero, the crane have to return to continue the removal. The crane
+  is not available during this period.
+  Continuation of the process has priority over any other new
+  process of heap transportation.<BR> 
+  Crane operation is simulated by a node <code>Crane</code> of capacity 1.
+  It is activated by a message that represents the order to operate.
+  This messages can queue in the EL of <code>Crane</code>.
+  The message has a field <code>HeapSize</code> with the size of the heap to be
+  removed and a field <code>LoadCrane</code> to keep the transported quantity.
+  When the message is processed the <code>LoadCrane</code> is
+  computed (all the heap or 2 or 3) and the time
+  delay in loading and transport is taken
+  into account. When this process finishes the message is sent to
+  <code>ProcLoad</code> to process the actual load. If the heap is not empty, a
+  copy is sent to a node <code>Return</code> to account for the delay to return
+  near the heap. Otherwise, the copy is sent to <code>Command</code> that decides
+  about new command messages to remove heaps. In the <code>Return</code> node
+  the message is delayed a time for the return and then sent to
+  the <code>Crane</code> again, before other commands,
+  to continue the heap removal.<BR> 
+  Notice the condition <code>IF F_Crane = 0</code> to avoid execution of
+  instructions without transfer of the message to the IL.
+<P>
+ <HR><A NAME="tex2html165" HREF="node12.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html163" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html157" HREF="node10.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html166" HREF="node12.html">LIFO puts the message </A>
+<B>Up:</B> <A NAME="tex2html164" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html158" HREF="node10.html">FIFO puts the message </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

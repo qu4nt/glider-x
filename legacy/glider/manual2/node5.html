@@ -1,0 +1,162 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Structured types</TITLE>
+<META NAME="description" CONTENT="Structured types">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html90" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html88" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html82" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html91" HREF="node6.html">String types</A>
+<B>Up:</B> <A NAME="tex2html89" HREF="node2.html">TYPE </A>
+<B> Previous:</B> <A NAME="tex2html83" HREF="node4.html">Pointer types</A>
+<BR> <P>
+<H2><A NAME="SECTION00113000000000000000">Structured types</A></H2>
+<P>
+    Structured type constructors allow programmers to define as new types
+    complex information structures with components of the same or different
+    types. They are:
+<P>
+   <UL><LI> <B>ARRAY</B>: To declare as new type a succession of a fixed
+    quantity of components of the same type. The components of a variable
+    of any ARRAY type
+    occupy contiguous memory locations and can be individually referred
+    to by using one or more indexes.
+<P>
+    The syntax of the type declaration is:
+<P>
+    <code>&lt;type identifier&gt; = ARRAY[ni1 .. nf1] OF &lt;component type&gt;;</code>
+<P>
+    for unidimensional arrays, or
+<P>
+<code>&lt;type identifier&gt; = ARRAY[ni1 .. nf1, ni2 .. nf2, ...] OF &lt;component type&gt;;</code><P>
+<P>
+    for multidimensional arrays. Note that GLIDER restricts the array
+    declaration syntax of index types to subranges, whereas Pascal accepts
+    any ordinal type specification.
+<P>
+    The first index can take values from ni1 to nf1, the second
+    from ni2 to nf2, etc. The values of the indexes may be of
+    type INTEGER, LONGINT, BYTE, WORD or enumerated type.
+<P>
+    Examples:
+     <PRE>    TYPE Vec =ARRAY[-5, 5] OF REAL;
+    VAR X,Z:Vec; Mat:ARRAY[1..3, 2..3] OF CHAR;
+         ShirtPrice:ARRAY[Small. .XLarge, Cotton.. Silk] OF REAL;</PRE>
+     <code>Vec</code> will be a simple array with index values from -5 to 5.<BR> 
+     <code>Mat</code> a two index array, the first from 1 to 3, the second
+     from 2 to 3. The successive elements in the memory will be:<BR> 
+     <code>Mat[1, 2]; Mat[1, 3]; Mat[2, 2]; Mat[2, 3]; Mat[3, 2]; Mat[3, 3];</code> <P>
+     The rightmost indexes change first. <BR> 
+     <code>ShirtPrice</code> has, as indexes, values of an enumerated type
+     that have to be defined previously, for example with declarations:
+  <PRE>    Size = (Small, Medium, Large, XLarge);
+    Fabric = (Dacron, Cotton, Flax, Silk);</PRE><LI> <B>RECORD</B>: To declare as new type a succession of components
+    or <B>fields</B>, each of them of a declared type. Thus, the field
+    components of a record may be of different types whereas array
+    components are of the same type.
+<P>
+    The syntax of the declaration is:
+<P>
+     <code>&lt;type identifier&gt; = RECORD  &lt;list of field declarations&gt; END;</code> <P>
+     The field declarations of the list are separated by ; 
+<P>
+     Examples:
+       <PRE>      PShip: ^Ship;
+      Ship = RECORD
+            Draft, Displacement: REAL;
+            LoadClass: ARRAY[1..5];
+            Pfs: PShip;  (*Pointer to the next ship*)
+            END;
+
+      TYPE Mo = (January, February, March, April, May,
+               June, July, August, September, October, 
+               November, December);
+        DayType = ( 1 .. 31);
+      VAR Birthday: RECORD Month: Mo; Day: DayType; 
+                          Year: WORD; END
+          Bounty: Ship; PConvoy: PShip;</PRE>
+      The <code>Ship</code> record type has a pointer type field for building lists
+      of records of this type. In <code>VAR</code> a type
+      record variable <code>Bounty</code>
+      is defined. The pointer variable <code>PConvoy</code> can be used to construct
+      a list of records of type Ship.
+<P>
+      The record variable <code>Birthday</code> has fields type <code>Mo</code> with
+      the values of the
+      months and <code>Day</code> whose values range from 1 to 31. The field
+      <code>Year</code> is of the predefined type <code>WORD</code>, for this reason, 
+      it can take values from 1 to 65535.
+<P>
+      Fields of a record type variable are referred to by the variable
+      name followed by the character, followed by the field name.
+<P>Example:
+<P>
+      <code>Birthday.Year</code>
+<P>
+      refers to the value of the field Year in the variable Birthday.<LI> <B>FILE</B>: To declare as new type unlimited successions of 
+           components of a specified type. The system manages the existence 
+           of the components of a file type variable in external I/O devices at
+          run time.
+<P>
+          The syntax is:
+<P>
+          <code>&lt;file type identifier&gt; = FILE OF &lt;type identifier&gt;</code>
+<P>
+          <code>&lt;type identifier&gt;</code> must not be another file type
+          identifier or any structured type identifier with a file type
+          identifier as component type.
+<P>
+          Example:
+  <PRE>    FileShip: FILE OF Ship;</PRE>
+  The Pascal predefined type <code>TEXT</code> is a file of CHAR type for which Pascal
+  has special variable processing.<LI> <B>SET</B>: To declare as new type the <I>power</I> set of
+    an ordinal type, called the <I>base</I> type. The power set of the
+    base type is the set of all its subsets, including the <B>empty</B>
+    set. The cardinality, i.e., the number of elements of the base type,
+    has to be not greater than 256. This restriction excludes as base
+    type the ordinal types INTEGER, LONGINT and WORD.
+<P>
+    Values of a set type are sets that can be operated with the set operators
+<P>
+         <code>SPMamp</code> +, -, *&amp;
+<P>
+    Also are defined the logical binary <code>IN</code> operator relating
+    a base type value with a <code>SET</code> type value and the set <I>constructor</I>
+    using the characters [ and ] as delimiters. The empty set is the
+    expression: [ ].
+<P>
+        The syntax is:
+<P>
+        <code>&lt;name&gt; = SET OF &lt;ordered type&gt;;</code> 
+<P>
+        Examples:
+    <PRE>    TYPE COLOR = SET OF (Red, Yellow, Green, Brown);
+    VAR  Paint, Hue, Dye: COLOR;
+         Digit: SET OF 0 .. 9;</PRE>
+  <code>Paint</code> can take as value any of the 16 subsets of the elements
+          indicated in the declaration of its type (including the empty
+          and the total set).<BR> 
+          <code>Digit</code> may take as value any subset of the
+          digits. One assignation of value may be :<BR> 
+           <code>Digit: = [0, 1, 2];</code> <BR> 
+           In this case the expression <code>2 IN Digit</code> Is true.
+           <code>4 IN Digit</code> is false.<BR> 
+           <code>If Paint := [Red, Yellow] and Hue := [Red, Green, Yellow]</code><BR> 
+           then
+           <code>SPMamp</code>Dye := Hue * Paint + [Brown]&amp; would have the
+           elements <code>Red</code> and <code>Brown</code>.
+  </UL><HR><A NAME="tex2html90" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html88" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html82" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html91" HREF="node6.html">String types</A>
+<B>Up:</B> <A NAME="tex2html89" HREF="node2.html">TYPE </A>
+<B> Previous:</B> <A NAME="tex2html83" HREF="node4.html">Pointer types</A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

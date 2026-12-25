@@ -1,0 +1,58 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Values to Functions Given by Pairs of Values</TITLE>
+<META NAME="description" CONTENT="Values to Functions Given by Pairs of Values">
+<META NAME="keywords" CONTENT="manual3">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual3.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html57" HREF="node5.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html55" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html49" HREF="node3.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html58" HREF="node5.html">Values to Frequency Table </A>
+<B>Up:</B> <A NAME="tex2html56" HREF="node1.html">INITIALIZATIONS</A>
+<B> Previous:</B> <A NAME="tex2html50" HREF="node3.html">Initial Capacity Values to </A>
+<BR> <P>
+<H1><A NAME="SECTION00130000000000000000">Values to Functions Given by Pairs of Values</A></H1>
+<P>
+  These functions are defined in 2.6. To assign values to them a special
+  assignation is used. Its structure is:
+  <P>
+  <code>&lt;name of the function&gt; := &lt;list of pairs&gt;</code> 
+  <P>
+  The pairs are separated by /.
+  Each pair is:<P>
+  <code>&lt;value of argument&gt;, &lt;value of function&gt;</code>
+   <P>
+   Examples:
+   <PRE>     Rain := 0, 23 /31, 24 /59, 23 /81 ,37 /111 ,42 /141 ,48 /171 ,39
+            /202 ,37 /232, 35 /263, 33 /293, 30 /329, 25 /365, 23;
+     Tax := 0, 0 /1000, 5 /3000, 18 /5000, 22 /12000,35;
+     FVehType := 1, Car /2, Van /3, Truck;
+     FrVesselType := 1, 342 /2, 87 /3, 21;</PRE>
+<P>
+    Assuming that the first is of type POLYG (linear interpolation)
+    the value Rain(72) would be, as the 72 fall in the
+    interval 59 81:
+    <PRE>             Rain[72] = 23 +(37 - 22) / (81 - 59) * (72 - 59) = 31.86
+             Rain[263] = 33
+             Rain[387] not defined</PRE>
+<P>
+   Assuming that Tax is of STAIR type (piecewise constant) it would be:
+   <PRE>    Tax(514) = 0  Tax(2999) = 5  Tax(11500) = 22  Tax(12000) = 35</PRE>
+   If VehType is of type DISC, then:        
+     <code>VehType[3] = Truck  VehType[1.5]</code> not defined. 
+<P>
+   Assuming that FVesselType is of FREQ type then the probability
+   that its value is 2 would be:  <BR> 
+           <code>SPMamp</code>87 / (342 + 87 + 21) = 0.193333&amp;
+<P>
+  <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:16:38 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

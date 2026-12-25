@@ -1,0 +1,49 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Code</TITLE>
+<META NAME="description" CONTENT="Code">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html610" HREF="node46.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html608" HREF="node44.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html602" HREF="node44.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html611" HREF="node46.html">Activation</A>
+<B>Up:</B> <A NAME="tex2html609" HREF="node44.html">C (Continuous) type of </A>
+<B> Previous:</B> <A NAME="tex2html603" HREF="node44.html">C (Continuous) type of </A>
+<BR> <P>
+<H2><A NAME="SECTION00171000000000000000">Code</A></H2>
+<P>
+  It may contain Pascal instructions, functions and
+ procedures, GLIDER common instructions and procedures, GLIDER
+ functions, the GLIDER instruction CREATE, and the procedures
+ RETARD and METHOD (see 
+7.18 and 7.13). <BR> 
+ It accepts successions of instructions of the form
+ <code>&lt;variable&gt;' := &lt;expression&gt;</code>.
+  These may be mixed with other type of instructions.
+  The system considers a series of such instructions of the
+  above type without other type of instructions among them
+   as a system of differential equations. So, various differential systems
+   can be represented in a unique node separated by
+  ordinary instructions. The systems of the same node share a common
+  METHOD and path of integration. In different C type nodes the METHOD
+  and path of integration may be different.
+  In the above instruction <code>&lt;variable&gt;</code> is a variable that was
+  declared of CONT (continuous) type. It may have a numerical index.
+  If the variable TIME appears in some equation, it must be represented
+  by this name. If the value is transferred to other variable, then
+  both will differ without knowledge of the user, because <B>the
+  solving algorithm changes the variable TIME</B> without updating
+  the user's variable.
+<P>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>
