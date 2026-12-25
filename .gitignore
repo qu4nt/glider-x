@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.uv/
+build/
+dist/
+*.whl
+*.tar.gz
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.hypothesis/
+.cache/
+site/
+
+# Node / web (future)
+node_modules/
+web/dist/
+
+# Environment and editors
+.env
+.env.*
+.idea/
+.vscode/
+*.swp
+.DS_Store

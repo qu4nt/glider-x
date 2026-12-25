@@ -1,0 +1,80 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>FILE writes values in a text file</TITLE>
+<META NAME="description" CONTENT="FILE writes values in a text file">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html173" HREF="node12.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html171" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html165" HREF="node10.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html174" HREF="node12.html">GRAPH draws graphics during </A>
+<B>Up:</B> <A NAME="tex2html172" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html166" HREF="node10.html">EXTR extracts a message </A>
+<BR> <P>
+<H1><A NAME="SECTION001100000000000000000">FILE writes values in a text file</A></H1>
+<P>
+ Syntax:
+ <PRE>     FILE(&lt;file name&gt;, &lt;list of expression /format/ &gt;);</PRE>
+It is used to write a line of data in a text file.
+The user may also use the instructions of the Pascal language to write
+files. FILE instruction relieves the user from declare, assign,
+open, and close the files. <P>
+ <code>&lt;file name&gt;</code> is a valid name of file. If the file exists, it is
+overwritten by the new data. If it does not, then it is created and
+opened at the beginning of the simulation and closed at the end
+of the simulation.       <P>
+<code>&lt;list of expression /format/ &gt;</code> is a list of expressions as the lists
+in WRITE or WRITELN in Pascal. Expressions must not be broken
+in different lines. <P>
+Generated <B>text</B> files have the following structure: 
+    <UL><LI> A heading of strings each with the expressions in the
+list (one each line). The format is omitted.<LI> A symbol # 1 to indicate the end of the heading.<LI> The values recorded, one line each execution of a FILE
+instruction.<LI> If there are replications then, for the second, third, etc.,
+replication, the list of expressions is omitted,
+and instead of # 1, the number
+of the replication: # 2, # 3, etc. precedes the data of each
+replication. Thus, only one file is made with all the data generated
+by the replications.
+</UL>
+The system introduces an extra blank space between
+contiguous values. If many FILE instructions write in the same
+file, the order of the lines in the file is the order of
+the executions.
+<P>
+If the file is to be used with the Graphic option, the list would
+consist of simple real variables without format. <P>
+<B>This instruction can be used in any type of node</B>.<P>
+Example:
+<P>
+ <PRE>   Aa ::  FOR I := 1 TO 3 DO
+          FILE(Arxm, I + Azz: 8: 2, Ch1, I: 2, B[I]: 5: 1, Azz);
+
+   INIT ACT(Aa, 0);
+        Azz := 99; Ch1 := 'J'; ASSI B[1..3] := (19, 20, 21);</PRE>
+The file Arxm, if written only for one execution of node Aa,
+will contain:
+ <PRE>   I + Azz
+   Ch1
+   I
+   B[I]
+   Azz
+   \#
+   100.00 J  1  19.0  9.9000000000E+01
+   101.00 J  2  20.0  9.9000000000E+01
+   102.00 J  3  21.0  9.9000000000E+01</PRE>
+See example 5 (GLIDER examples book) for a file to be used with the Graphic option.
+<P>
+<HR><A NAME="tex2html173" HREF="node12.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html171" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html165" HREF="node10.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html174" HREF="node12.html">GRAPH draws graphics during </A>
+<B>Up:</B> <A NAME="tex2html172" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html166" HREF="node10.html">EXTR extracts a message </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

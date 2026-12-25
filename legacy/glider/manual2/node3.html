@@ -1,0 +1,80 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Simple types</TITLE>
+<META NAME="description" CONTENT="Simple types">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html70" HREF="node4.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html68" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html62" HREF="node2.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html71" HREF="node4.html">Pointer types</A>
+<B>Up:</B> <A NAME="tex2html69" HREF="node2.html">TYPE </A>
+<B> Previous:</B> <A NAME="tex2html63" HREF="node2.html">TYPE </A>
+<BR> <P>
+<H2><A NAME="SECTION00111000000000000000">Simple types</A></H2>
+<P>
+The following table shows the set of simple types in GLIDER. Besides
+the simple Pascal types, GLIDER adds the CONT, RET and FREQ simple types.
+<P>
+   <PRE><TT> 
+    <B>REAL</B>       		Real numbers
+<P>
+    <B>INTEGER</B>    		Integer numbers
+<P>
+    <B>LONGINT</B>    		Long integer numbers
+<P>
+    <B>BOOLEAN</B>    		Logic values (TRUE or FALSE)
+<P>
+    <B>CHAR</B>       		ASCII character set
+<P>
+    <B>WORD</B>       		Non negative integers
+<P>
+    <B>BYTE</B>       		Non negative integers in the range 0..255
+<P>
+    <B>STR80</B>      		ASCII character set
+<P>
+    <B>TEXT</B>       		ASCII character set
+<P>
+    <B>CONT</B>       		Continuous (for variables with derivatives in
+<P>
+                     		differential equations). Must be used in VAR
+<P>
+                     		only for a list of contiguous variables. See 4.7.
+<P>
+    <B>RET</B>        		Retard. To be used in the RETARD procedure. Must be
+<P>
+                     		used in VAR only. See 7.18.
+<P>
+    <B>FREQ</B>       		For component type of arrays to be used as
+<P>
+                     		multivariate frequency tables.
+<P>
+</TT></PRE>
+   The user may also declare as new simple types:
+    <UL><LI> <B>Enumerated types</B>: ordered sets of identifiers.
+<P>
+         The syntax is:<P>
+         <code>&lt;type identifier&gt; = (&lt;list of identifiers&gt;);</code> <P>
+         Example:<BR> 
+        <code> Size = (Small, Medium, Large, Extralarge);</code><BR> 
+         <code>Medium</code> is then a constant of type Size. Order
+         relations hold, for instance, <code>Small &lt; Large</code> is true,
+         <code>ord(Large)</code> has the value 3.<LI> <B>Subrange types</B>: subranges of any ordered type
+   (INTEGER, LONGINT, CHAR, WORD, BYTE, and user's defined enumerated types)
+      The syntax is:<BR> 
+          <code>&lt;type identifier&gt; = &lt;initial value&gt; .. &lt;final value&gt;</code>  <P>
+         Examples:
+    <PRE>         VAR CapLetter: 'A' .. 'Z';
+             LargeSizes: (Large .. ExtraLarge);
+         TYPE    Digits = 0 .. 9;</PRE>
+   </UL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

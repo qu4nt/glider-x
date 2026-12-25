@@ -1,0 +1,72 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>PROCEDURES </TITLE>
+<META NAME="description" CONTENT="PROCEDURES ">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html188" HREF="node16.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html186" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html180" HREF="node14.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html189" HREF="node16.html">STATISTICS </A>
+<B>Up:</B> <A NAME="tex2html187" HREF="node1.html">DECLARATIONS</A>
+<B> Previous:</B> <A NAME="tex2html181" HREF="node14.html">DBTABLES </A>
+<BR> <P>
+<H1><A NAME="SECTION00190000000000000000">PROCEDURES </A></H1>
+<P>
+The user can program functions and procedures as in the base Pascal
+language<A NAME="tex2html2" HREF="footnode.html#105"><IMG  ALIGN=BOTTOM ALT="gif" SRC="foot_motif.gif"></A>.
+Procedure and function declarations must be placed under the heading
+PROCEDURES of the DECL section.<P>
+In these functions and procedures, instructions of the
+base Pascal language as well as GLIDER functions can be used.
+In addition to the instructions STOPSCAN and BEGINSCAN, 
+the following (all but IT, NT, DEACT, DOEVENT, DONODE) <B>common</B> GLIDER
+instructions and procedures, enumerated in Chapters 6 and 7, may be used.
+They are:   <P>
+<B>
+ ACT, BLOCK, ASSI, CLRSTAT, DEBLOCK, DBUPDATE, ENDSIMUL, 
+ EXTFEL, EXTR, FILE, FREE, GRAPH, INTI, LOAD, MENU, OUTG, PAUSE, 
+ PUTFEL, REL, REPORT, SCAN, SORT, STAT, TAB, 
+ TITLE, TRACE, TRANS, TSIM, UNLOAD, UNTRACE, UPDATE. USE.</B>  
+<P>
+However names of nodes, lists, GFUNCTIONS and database tables cannot
+be used as formal parameters in the present version. This restricts
+the usefulness of these instructions in procedures. 
+<P>
+ Type declarations, procedure declarations and function declarations
+ within a function or procedure are not allowed.
+   <P>
+   Examples:
+   <PRE>    PROCEDURES
+     PROCEDURE CountActBar(VAR n: INTEGER);
+                BEGIN
+                   ACT(Bar,0); n := n + 1;
+                   WRITELN('Bar activated', n, ' times!!!');
+                END;
+
+     FUNCTION CubicRoot(z: REAL): REAL;
+               BEGIN CubicRoot := EXP(LN(z) / 3 END;
+
+     PROCEDURE FirstTrue(VAR Count: BoolArray; i: INTEGER);
+                VAR j: INTEGER;
+                BEGIN
+                  j := 1;
+                 WHILE (j &lt;= 4) AND NOT Count[j] do j := j + 1;
+                 IF j = 5 THEN i := 0 ELSE i := j
+                END;</PRE>
+   Calls to these procedures may be:
+  <PRE>    CountActBar(N);
+    CubicRoot(1728.0);
+    FirstTrue(CON, k);
+    (It was defined:  TYPE BoolArray = ARRAY[1 . .4] OF BOOLEAN;)</PRE>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,93 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>CREATE creates a message</TITLE>
+<META NAME="description" CONTENT="CREATE creates a message">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html113" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html111" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html105" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html114" HREF="node6.html">DBUPDATE updates a DBASE </A>
+<B>Up:</B> <A NAME="tex2html112" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html106" HREF="node4.html">COPYMESS makes copies of </A>
+<BR> <P>
+<H1><A NAME="SECTION00140000000000000000">CREATE creates a message</A></H1>
+<P>
+ Syntax:
+ <PRE>    CREATE( | &lt;message name&gt; | &lt;node&gt; | ) &lt;associated instruction&gt;;</PRE>
+    This instruction is used to create messages in nodes that
+   are not of I type.
+ <P>
+   It creates a message with the structure defined
+   in the declaration MESSAGES with the name indicated in
+   <code>&lt;message name&gt;</code>. <BR> 
+   If <code>&lt;node&gt;</code> is used, this may be a name of a I type node
+   and the structure of the created message will be that of the
+   messages that can be created by that I type node. It may also
+   be a general type node for which a message structure has been
+   defined.  <BR> 
+   After one message is created, the <code>&lt;associated instruction&gt;</code>
+   is executed. 
+   The <code>&lt;associated instruction&gt;</code> must have a 
+   SENDTO instruction to send the generated message to a list.
+<P>
+   In the <code>&lt;associated instruction&gt;</code> values may be given
+   to the fields of  the created instruction by means of
+   the names of the <code>&lt;field&gt;</code> variables
+   (not the <code>O_&lt;fields&gt;</code>).
+   This must be done before the message is sent to the EL of a node.
+   <P>
+   <B>This instruction can be used in nodes of G, L, D, E, R, A, C,
+   or general type</B>.
+ <P>
+   Examples:
+<OL><LI>  <PRE>      Death (E) Heaven :: N := N + 1;
+                      CREATE(Soul)
+                      BEGIN Nc := N; SENDTO(Heaven) END;
+      ------------------
+      INIT N := 0;
+      ------------------
+      DECL VAR N: INTEGER;   MESSAGES Soul(Nc: INTEGER);</PRE> 
+    For each message that reach the node <code>Death</code> and it is destroyed a
+    new message with the structure defined in the <code>MESSAGE</code> declaration
+    <code>Soul</code> is created and sent to <code>Heaven</code>. The number of creation
+    is counted in the global variable N and stored in the
+    field Nc of the message. As the destroyed and generated messages
+    may have different structures, the process may be useful to
+    simulate the change of the structure of a message. <BR><LI> <PRE>     Prod_Order (I) :: IT := EXPO(Tb_Orders); Recep_Time := TIME;
+     Control (R) File_Order, Ship_Order ::
+                   				RELEASE BEGIN
+                            			SENDTO(Ship_Order);
+                            			CREATE(Prod_Order)
+                             			BEGIN
+                              			Control_Time := TIME;
+                              			SENDTO(File_Order)
+                             			END
+                           			END;
+                   	STAY := Insp_Time * (1 + UNIF(-0.1, 0.1));
+     ------------------------------------------
+     INIT ACT(Prod_Order, 0); TSIM := 100; Tb_Orders := 4; Insp_Time := 2;
+     DECL
+      VAR Insp_Time, Tb_Orders: REAL;
+      MESSAGES Prod_Order(Quantity:  INTEGER; Name: STRING[20];
+                          Recep_Time, Control_Time, Ship_Time: REAL);</PRE>
+  Messages (orders) produced by <code>Prod_Order</code> are
+ sent to <code>Control</code>
+ to be inspected and then sent to <code>Ship_Order</code>. For each order sent
+ to <code>Ship_Order</code> a message of the same structure is created an sent
+ to <code>File_Order</code> with the value of the control time in the field
+ <code>Control_Time</code>.
+</OL><HR><A NAME="tex2html113" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html111" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html105" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html114" HREF="node6.html">DBUPDATE updates a DBASE </A>
+<B>Up:</B> <A NAME="tex2html112" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html106" HREF="node4.html">COPYMESS makes copies of </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

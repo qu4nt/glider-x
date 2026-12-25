@@ -1,0 +1,86 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>REL takes a message out of the IL of an R type node</TITLE>
+<META NAME="description" CONTENT="REL takes a message out of the IL of an R type node">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html253" HREF="node20.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html251" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html245" HREF="node18.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html254" HREF="node20.html">RELEASE manages the message </A>
+<B>Up:</B> <A NAME="tex2html252" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html246" HREF="node18.html">PREEMPTION allows a message </A>
+<BR> <P>
+<H1><A NAME="SECTION001180000000000000000">REL takes a message out of the IL of an R type node</A></H1>
+<P>
+ Syntax:
+ <PRE>    REL(&lt;internal list of node R&gt;, &lt;logical expression&gt;) &lt;associated instruction&gt;;</PRE>
+ This instruction is used to extract a message from the IL of a R type
+ node.<P>
+ When executed, a search starts at the IL of the
+ node, looking for the first message for which 
+  <code>&lt;logical</code> <code> expression&gt;</code>
+ is true. If there is not such a message nothing is done. If it is found,
+ it is extracted from the IL and the <code>&lt;associated instruction&gt;</code> is
+ executed. If a time of exit is scheduled for a normal release of the
+ resource, the corresponding event of the FEL is removed to eliminate
+ the scheduling. <P>
+ If there is extraction of message, the boolean variable <B>EXTREL</B> is
+ put to TRUE, otherwise, it remains FALSE. The values in the fields of
+ the extracted messages are
+ passed to the corresponding <code>O_&lt;variables&gt;</code>. <P>
+ The <code>&lt;associated instruction&gt;</code> must
+ have a SENDTO instruction to dispose
+ of the extracted instruction. Before the SENDTO is executed,
+ instructions can be used
+ to change the values of the fields. To do this, the names of the
+ <code>O_&lt;fields&gt;</code> must be used.<P>
+ <B>This instruction can be used in nodes of any type</B>.
+ <P>
+ Example:
+  <PRE>   NETWORK
+    Entry (I) :: IT := EXPO(3); Urgency := Round(TRIA(0, 5,7));
+                 WRITELN('Enter # ', Number: 3,' Urgency ', Urgency: 2);
+                 PAUSE;
+
+    Ward  (R) :: USE := 1;
+
+    Call  (A) Physician ::
+                 REL(IL_Ward, O_Urgency + 0.2 * (TIME - O_Et) &gt; 5)
+                   SENDTO(Physician);
+                 IF NOT EXTREL AND (U_Ward &gt; 0) AND (LL(EL_Physician) &lt; 4)
+                  THEN EXTR(IL_Ward,FIRST) SENDTO(Physician);
+                 IT := 10;
+
+    Physician (R) :: STAY := TRIA(4, 6, 9);
+
+    Exit (E) :: WRITELN('Exit  # ', Number: 3, ' Urgency ', Urgency: 2);
+                PAUSE;
+
+
+   INIT TSIM := 200; Urgency := 3; ACT(Entry, 0);  ACT(Call, 0);
+
+
+   DECL MESSAGES Entry(Urgency: INTEGER);</PRE>
+ Messages (patients) are admitted into the
+ <code>Ward</code> if there is room enough.
+ Each 10 minutes <code>Call</code> is activated. This extracts the first
+ message for
+ which the value of the field <code>Urgency</code> plus a multiple of the
+ waiting time is greater than 5. The extracted message is sent
+ to the node <code>Physician</code>.
+ If no message fulfills this condition the first one in the queue is
+ extracted and sent.<P>
+ See example 10 (GLIDER examples book).
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

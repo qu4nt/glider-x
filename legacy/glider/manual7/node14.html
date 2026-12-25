@@ -1,0 +1,57 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="METHOD sets the method of integration in a C type node">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>METHOD sets the method of integration in a C type node</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html195" HREF="node15.html"></a><a href="node15.html" NAME="tex2html195"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html193" HREF="node1.html"></a><a href="node1.html" NAME="tex2html193"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html187" HREF="node13.html"></a><a href="node13.html" NAME="tex2html187"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html196" HREF="node15.html"></a></b><a href="node15.html" NAME="tex2html196">NOTFREE
+inhibits the release </a><b>Up:<a NAME="tex2html194" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html194">PROCEDURES</a><b>Previous:<a NAME="tex2html188" HREF="node13.html"></a></b><a href="node13.html" NAME="tex2html188">MENU
+calls the Run</a>
+<h1>
+<a NAME="SECTION001130000000000000000"></a>METHOD sets the method of integration
+in a C type node</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; METHOD(| &lt;RKF> | &lt;EUL> | &lt;RK4> |);</pre>
+It is used in a type C node to set the integration method of the differential
+equations in the node. If RKF is used, the method will be a Runge Kutta
+method of fourth order with a fifth order calculation to estimate the error
+(Runge Kutta Fehlberg). The integration path is changed according to the
+error. If RK4 is used, the method will be a Runge Kutta of fourth order.
+If EUL is used, the method will be the simple Euler method of the first
+order. RKF is the more exact and slower. EUL is the less exact and faster.
+<p>&nbsp;EABS and EREL are used with RKF method of integration to change
+the integration step when the error in one step exceeds, respectively in
+absolute or relative value, the values of these variables. Default options
+are EABS = 0.00001 EREL = 0.0001.
+<p><b>This procedure may be used only in C type nodes</b>. If used, it
+must be put at the beginning of the code.
+<p>Example:
+<pre>&nbsp; Growth&nbsp; (C) ::&nbsp; METHOD(RK4);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Size' := K_Growth * (1 - Size / MaxSize) * Size;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Quantity' := MaxQuant - K_Incr * Quantity;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Biomass := SpGr * Size * Quantity;
+
+&nbsp; HeatEffect (C) ::&nbsp; METHOD(EUL);
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; K_Growth' := K_Growth_Max - Ctg(Temp) * K_Growth;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; K_Incr' := K_Incr_Max - Cti(Temp) * K_Incr;</pre>
+It is supposed that <tt>K_Growth</tt> and <tt>K_Incr</tt> growth very slowly
+with <tt>Temp</tt> so that a less exact but more fast integration method
+may be used.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>

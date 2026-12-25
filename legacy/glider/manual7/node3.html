@@ -1,0 +1,57 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>BEGINSCAN repeats the scanning of a list</TITLE>
+<META NAME="description" CONTENT="BEGINSCAN repeats the scanning of a list">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html85" HREF="node4.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html83" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html77" HREF="node2.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html86" HREF="node4.html">BLOCK blocks future events </A>
+<B>Up:</B> <A NAME="tex2html84" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html78" HREF="node2.html">ACT schedules a future </A>
+<BR> <P>
+<H1><A NAME="SECTION00120000000000000000">BEGINSCAN repeats the scanning of a list</A></H1>
+<P>
+ Syntax:
+ <PRE>    BEGINSCAN;</PRE>
+ It is used to re-start the scanning of the list being processed,
+ usually after the list has been altered.
+ When this instruction is executed the scanning of the list starts
+ again from the beginning. <P>
+ The user should be careful in  using this procedure, lest a loop may
+ happen.
+ If the BEGINSCAN is executed continually during the scan of a
+ non vanishing list, a loop will result.<P>
+  <B>This procedure can be used in nodes of G type and in the
+  associated instruction of SCAN </B>.
+<P>
+ Example:
+<P>
+ <PRE>  Ent (I) :: COPYMESS(10) BEGIN Age := UNIFI(1,100); SENDTO(CheckAge) END;
+                SENDTO(CheckAge);
+  CheckAge (G) Egress :: A := 0;
+                SCAN(EL_CheckAge,Points)
+                IF O_Age &gt; A THEN BEGIN PointOld := Points; A := O_Age END;
+                TRANS(EL_CheckAge, PointOld, A, EL_Egress, LAST);
+                BEGINSCAN;
+  ------------------------------------------------------------
+  INIT  ACT(Ent, 0);
+  ------------------------------------------------------------
+  DECL VAR A: INTEGER;
+           Points, PointOld: POINTER;
+           MESSAGES  Ent(Age: INTEGER);</PRE>
+ Messages (persons) that arrive to <code>CheckAge</code> are sent
+ to <code>Egress</code> by decreasing order of the field value <code>Age</code>.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

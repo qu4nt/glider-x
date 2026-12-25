@@ -1,0 +1,69 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>COPYMESS makes copies of a message</TITLE>
+<META NAME="description" CONTENT="COPYMESS makes copies of a message">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html103" HREF="node5.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html101" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html95" HREF="node3.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html104" HREF="node5.html">CREATE creates a message</A>
+<B>Up:</B> <A NAME="tex2html102" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html96" HREF="node3.html">ASSI assigns values to </A>
+<BR> <P>
+<H1><A NAME="SECTION00130000000000000000">COPYMESS makes copies of a message</A></H1>
+<P>
+ Syntax:
+ <PRE> COPYMESS(&lt;integer value&gt;) &lt;associated instruction&gt;;</PRE>
+ This instruction produces a number of copies of the message that
+ is being processed, equal to the value of  <code>&lt;integer value&gt;</code> (that
+ must be greater than zero) and for each copy executes the
+  <code>&lt;associated</code> <code> instruction&gt;</code>.
+All fields of the original are copied.<P>
+ The <code>&lt;associated instruction&gt;</code> must have a SENDTO instruction to
+ dispose of the copy. Before it, instructions can be used
+ to change the values of the fields. To do this the names of the
+ <code>O_&lt;fields&gt;</code> must be used. <P>
+ The original message must be processed through instructions
+ outside the <code>&lt;associated instruction&gt;</code> before or after the COPYMESS.
+ If it is not sent to a node, it will be lost. <P>
+ The global control variable ICOPY takes the value of the generated copy.
+ Its value is not recorded in the copied message. If the programmer
+ wants to keep it, a field must be defined in the message for this
+ purpose and the value of ICOPY must be passed to each copy in the
+ <code>&lt;associated instruction&gt;</code>. <P>
+<B>COPYMESS can be used only in G, I, D nodes and in the RELEASE
+ instruction of an R node.</B>
+ <P>
+ Examples:
+<OL><LI> <PRE>     COPYMESS(N_Offices) BEGIN Nc := ICOPY + 1; SENDTO(Office[nc]) END;
+     SENDTO(Office[1])</PRE>
+     A number of copies equal to the actual value of <code>N_Offices</code> are
+     generated and sent (with an indication of its number plus one) to
+     the nodes <code>Office[2]</code>, <code>Office[3]</code>, etc. The original
+     is sent to <code>Office[1]</code>.<LI>  The following code may be used to initialize a simulation of a
+  queue system with the system not empty. Six messages are sent at
+  TIME with -10 value to the node <code>Bridge</code> with a negative generation
+  time.
+<P>
+ <PRE>   Entrance(I) Bridge :: IT := EXPO(Tell); SENDTO(Bridge);
+   FillSys (I) :: GT := -10; TIME := GT; SENDTO(Bridge);
+                  COPYMESS(5)
+                  BEGIN GT := -Ant[ICOPY]; TIME := GT; SENDTO(Bridge) END;
+   Bridge (R)  :: STAY := 1;
+   ---------------------
+   INIT  ACT(FillSys, 0); ASSI Ant[1..5] := (9, 7, 3, 2, 0);</PRE>
+  The node <code>FillSys</code> creates a virtual past before TIME = 0 in which
+  it sends six messages to <code>Bridge</code>. It finishes
+  its action when he puts TIME to zero ( <code>Ant[5]</code> ).
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

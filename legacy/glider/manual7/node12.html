@@ -1,0 +1,40 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>LIFO puts the message at the beginning of the IL of a L type node</TITLE>
+<META NAME="description" CONTENT="LIFO puts the message at the beginning of the IL of a L type node">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html175" HREF="node13.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html173" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html167" HREF="node11.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html176" HREF="node13.html">MENU calls the Run </A>
+<B>Up:</B> <A NAME="tex2html174" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html168" HREF="node11.html">FREE frees a resource</A>
+<BR> <P>
+<H1><A NAME="SECTION001110000000000000000">LIFO puts the message at the beginning of the IL of a L type node</A></H1>
+<P>
+ Syntax:
+ <PRE>    LIFO;</PRE>
+ It is used to pass a message from the EL to the
+ beginning of the IL of a L type node.
+ The first message in the EL of the L type node is passed to the
+ beginning of the IL. The IL is formed in the order reverse to that of
+ arrival (LIFO order). <P>
+ <B>It may be used only in L type nodes</B>.
+<P>
+  Example: 
+  <PRE>    Cellar (L) :: FIFO;</PRE>  
+  Messages coming to <code>Cellar</code> are put in the EL in
+  order reverse to the arrival order (LIFO order).
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

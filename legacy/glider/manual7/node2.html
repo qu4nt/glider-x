@@ -1,0 +1,49 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>ACT schedules a future activation of a node</TITLE>
+<META NAME="description" CONTENT="ACT schedules a future activation of a node">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html75" HREF="node3.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html73" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html67" HREF="node1.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html76" HREF="node3.html">BEGINSCAN repeats the scanning </A>
+<B>Up:</B> <A NAME="tex2html74" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html68" HREF="node1.html">PROCEDURES</A>
+<BR> <P>
+<H1><A NAME="SECTION00110000000000000000">ACT schedules a future activation of a node</A></H1>
+<P>
+ Syntax:
+ <PRE>    ACT(&lt;node name&gt;, &lt;real expression&gt;);</PRE>
+ It is used to schedule a node activation in a future time.<P>
+ <code>&lt;node name&gt;</code> is the name of the node to be activated.<BR> 
+ <code>&lt;real expression&gt;</code> is a real expression whose value indicates
+ the time from now until the future activation. 
+ <P>
+ When this instruction is executed, a future event is put in the FEL.
+ The event node is the indicated by <code>&lt;node name&gt;</code> . The time
+ of the event is <code>TIME+&lt;real expression&gt;</code>. Here TIME is the system
+ variable that contains the value of the actual simulation time. <BR> 
+ The index and the event parameter of the event are the actual values
+ of the variables INO and IEV respectively.
+<P>
+  <B>This procedure can be used in nodes of any type</B>.
+<P>
+ Examples:
+ <PRE>    ACT(SubwayDepart, 0);  ACT(Controller, 7);
+    FOR i := 1 TO 8 DO ACT(Arrivals[i], EXPO(TMBarr[i]);</PRE>
+ The components of the multiple node <code>Arrivals</code> are activated for
+ future times taken from an exponential distribution with mean
+ values depending on the node.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

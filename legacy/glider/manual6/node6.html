@@ -1,0 +1,73 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>DBUPDATE updates a DBASE IV table</TITLE>
+<META NAME="description" CONTENT="DBUPDATE updates a DBASE IV table">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html123" HREF="node7.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html121" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html115" HREF="node5.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html124" HREF="node7.html">DISASSEMBLE disassembles assembled messages</A>
+<B>Up:</B> <A NAME="tex2html122" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html116" HREF="node5.html">CREATE creates a message</A>
+<BR> <P>
+<H1><A NAME="SECTION00150000000000000000">DBUPDATE updates a DBASE IV table</A></H1>
+<P>
+ Syntax:
+ <PRE>    DBUPDATE(&lt;source table&gt;, &lt;destination table&gt;, &lt;list of fields&gt;);</PRE>
+ This instruction is used to update a DBASE IV table
+ (<code>&lt;destination table&gt;</code>) with the values of fields that were previously
+ loaded in an array from another table (<code>&lt;source table&gt;</code>).
+ Both tables must have the  same structure. Eventually they may
+ be the same table.<BR> 
+ Most frequently DBUPDATE is used in this case: fields of a table
+ are imported, by means of a LOAD instruction, into arrays in the
+ running program, these arrays are changed by the simulation
+ process. Then the new values may be returned, by means of the
+ DBUPDATE instruction, to the same table or to another table
+ that may be void or filled with any number of records.
+ The <code>&lt;list of fields&gt;</code> indicates what fields have to be updated
+ into the <code>&lt;destination table&gt;</code>. <BR> 
+ After the execution of the DBUPDATE, the <code>&lt;destination table&gt;</code>
+ remains with the same number of records than the <code>&lt;source table&gt;</code>.
+ See declaration DBTABLE (2.8) and instruction LOAD (6.14). 
+<P>
+<B>UPDATE can be used in any type of node.</B>
+<P>
+ Example:
+  <PRE>  LOAD(Student1, Name, Identif, Age, Year, Score);
+  ---------------------------------------
+  FOR J := 1 TO N_Student1 DO Student1.Age[J] := Student1.Age[J]+1;
+  ---------------------------------------
+  DBUPDATE(Student1, Student2, Age, Year, Score);
+  ---------------------------------------
+  DECL
+   DBTABLES (\MainFiles\Student1, \NewFiles\Student2);</PRE>
+   The fields <code>Age</code>, <code>Year</code>, <code>Score</code> of the
+  DBASE table <code>Student1</code>
+  are charged in the running program through the LOAD instruction
+  into the arrays <code>Student1.Name</code>, <code>Student1.Identif</code>, etc.
+  They may be changed by the program. An example of the change of age
+  is shown. After the changes are made, the values are written
+  by means of the DBUPDATE instruction into the
+  corresponding fields of the table <code>Student2</code>. The other fields
+  of the table <code>Student2</code> remain unchanged.
+  The variables <code>N_Student1</code>,
+  <code>Student1.Age</code> and similar variables for the other fields are
+  introduced automatically by the system with the information taken
+  from the declared DBASE IV tables. They may be managed by the
+  programmer as arrays with index corresponding to the
+  record number. Note that the two files may be in different
+  directories.   See example in section 2.8.
+<P>
+  <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

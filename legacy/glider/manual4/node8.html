@@ -1,0 +1,73 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Examples</TITLE>
+<META NAME="description" CONTENT="Examples">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html213" HREF="node9.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html211" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html207" HREF="node7.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html214" HREF="node9.html">L (Line) type nodes</A>
+<B>Up:</B> <A NAME="tex2html212" HREF="node2.html">I (Input) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html208" HREF="node7.html">Indexes</A>
+<BR> <P>
+<H2><A NAME="SECTION00116000000000000000">Examples</A></H2>
+<P>
+<OL><LI> <code>  I::</code>
+<P>This type of node can only be activated from the INIT section or from
+   another node. It generates a message and sends it to the successor node
+   (by default the following in the program).<LI>    <PRE>    MainEntrance (I) Office1, Office2 ::
+      IF Number &lt; 40 THEN IT := TRIA(TBAMin, TBAMode, TBAMax);
+      ClassOff := FunClass;
+      IF ClassOff = Normal THEN SENDTO(Office1) ELSE SENDTO(Office2);
+      -------------------------------------------------------------
+
+   INIT TIME := 5; TSIM := 2000; ACT(MainEntrance, 0);
+       TBAMin := 3; TBAMode := 5; TBAMax := 8;
+       FunClass := Normal, 4 / Special, 1;
+
+   DECL TYPE Tc = (Normal, Special);
+       VAR TBAMin, TBAMode, TBAMax: REAL;
+       MESSAGES MainEntrance(ClassOff: Tc; h: REAL);
+       GFUNCTIONS FunClass FREQ(Tc): REAL: 2;</PRE>
+  Messages are generated and sent to <code>Office1</code>
+   or <code>Office2</code> according
+   to the field <code>ClassOff</code>, whose value is given by the function
+   <code>FunClass</code>. Up to 40 messages are generated. The time between
+   successive generations are taken from a triangular distribution.<LI>   <PRE>    Samples (I) [1 .. 7] LabSec[INO] :: IT := EXPO(MeanArrT[INO]);
+         BactConc := GAMMA(MBac[INO], 0.2 * MBac[INO]);
+         SENDTO(LabSec[INO]);
+
+    LabSec (R) [1 .. 7] :: STAY := 0.031 * BactConc;
+
+    INIT  TSIM := 7200;
+     ASSI  MeanArrT[1..7] := (3.2, 3.6, 3.3, 3.8, 4.0, 3.97, 3.5);
+     FOR I := 1 TO 7 DO ACT(Samples[I], EXPO(MeanArrT[I]));
+     ASSI MBac[1 .. 7] := (98, 106, 86, 113, 102, 122, 104);
+
+    DECL
+     VAR MBac: ARRAY[1 .. 7] OF REAL; I: INTEGER;
+         MeanArrT: ARRAY[1 .. 7] OF REAL;
+     MESSAGES Samples(BactConc: REAL);</PRE>
+<P>
+    The messages (samples to be analyzed in a Lab) arrive at random
+    from seven original points and after being assigned a value
+    for <code>BactConc</code> by means of a GAMMA function, they are delivered
+    to one of the seven nodes <code>LabSec</code> (according to their source).<LI>   <PRE>    Hangar (I) Quarry[INO], Mine, City :: SENDTO(City);
+              COPYMESS(5) IF ICOPY &lt;= 3 THEN SENDTO(Quarry[ICOPY])
+                                        ELSE SENDTO(Mine);</PRE>
+    The produced message (Truck) is sent to <code>City</code>.  Five copies
+    are made. The 1,2, and 3 are sent respectively to <code>Quarry[1]</code>,
+    <code>Quarry[2]</code>, and <code>Quarry[3]</code>. The other two (4 and 5)
+    are sent to <code>Mine</code>.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

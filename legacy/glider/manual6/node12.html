@@ -1,0 +1,147 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>GRAPH draws graphics during a run</TITLE>
+<META NAME="description" CONTENT="GRAPH draws graphics during a run">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html183" HREF="node13.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html181" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html175" HREF="node11.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html184" HREF="node13.html">INTI allows interactive change </A>
+<B>Up:</B> <A NAME="tex2html182" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html176" HREF="node11.html">FILE writes values in </A>
+<BR> <P>
+<H1><A NAME="SECTION001110000000000000000">GRAPH draws graphics during a run</A></H1>
+<P>
+ Syntax:
+ <PRE>    GRAPH(&lt;initial time&gt;, &lt;final time&gt;, &lt;background color&gt; / &lt;,title&gt; / ;
+         / TIME: &lt;format&gt;, &lt;color&gt; / ; &lt;list of variable descriptors&gt;);</PRE>
+      It is used to display graphics during the
+     simulation run. When executed for the first time, it
+     constructs the axis, reference lines, numbers on the axis,
+     displays the names given to the variables and scales and
+     marks the initial values of the variables to be graphed.
+     In the following executions it adds a new point to the
+     curves of the variables being graphed and unites the points
+     to the the already displayed curves. 
+<P>
+      <code>&lt;initial time&gt;</code> and <code>&lt;final time&gt;</code> are two real
+     numbers indicating the simulation time in which the graphic
+     starts and ends respectively. 
+<P>
+     <code>&lt;background color&gt;</code> is the color that is to be assigned to the
+     background.    
+<P>
+     <code>&lt;title&gt;</code> is a string of characters (without ' or ; ). If it is
+     used, it will appear as a title in the graphic. It may be omitted.
+ <P>
+     <code>TIME: &lt;format&gt;, &lt;color&gt;</code> is only used when the independent
+     variable will be the TIME of the simulation. 
+<P>
+     <code>&lt;format&gt;</code> is a Pascal format to write the values of the TIME
+     along the horizontal axis. 
+<P>
+     <code>&lt;color&gt;</code> is the color of the horizontal axis and the values
+     on it. 
+<P>
+     <code>&lt;list of variable descriptors&gt;</code> is a list of items describing
+     the parameters to represent the variables to be depicted.
+<P>
+     If <code>TIME: &lt;format&gt;</code>, <code>&lt;color&gt;</code> is omitted, the variable of the
+     first descriptor is taken as independent variable and its values are
+     on the horizontal axis. Variable descriptors are separated by ; 
+<P>
+     <code>&lt;list of variable descriptors&gt;</code> consists of the
+     following elements,
+     separated by commas. They describe the variables to be graphed : 
+<P>
+     <UL><LI> <code>&lt;real expression&gt;</code>, that expresses the value to be graphed;
+     it may be a single variable or constant.<LI> <code>&lt;format&gt;</code> gives the format for the values on the axis; it
+      consists of: <BR> 
+     <code>&lt;number of places&gt;: &lt;number of decimals&gt;</code>,<LI> <code>&lt;name of the graphed values&gt;</code>, a name that will appear in
+     the graph. It is a string of characters without blanks, apostrophes
+     or commas.<LI> <code>&lt;minimum value&gt;</code>, a real number with the
+     minimum value expected.<LI> <code>&lt;maximum value&gt;</code>, a real number with the
+     maximum value expected.<LI> <code>&lt;color for the curve&gt;</code>; <code>color</code> <B>must</B> be anyone of the following list:
+     <PRE><TT> 
+     		BLUE         		GREEN        		CYAN            		RED         		MAGENTA
+<P>
+     		BROWN        		LIGHTGRAY    		DARKGREY        		LIGHTBLUE   		LIGHTGREEN
+<P>
+     		LIGHTCYAN    		LIGHTRED     		LIGHTMAGENTA    		YELLOW      		WHITE
+<P>
+</TT></PRE>
+     For the background color, the BLACK may also be used.
+     </UL>
+     Descriptors are separated by ;. 
+<P>
+     Up to 14 variables may be represented in a graph.
+     GRAPH may be used in any node but it must
+     be executed only one time during each activation.
+     If there are many GRAPH
+     instructions, only one must be executed in a simulation run.
+     When TIME is used as independent variable and a screen is
+     full, the display is stopped half a second, the displayed graph
+     is erased and the display continues in a new screen. The
+     user can use the key PAUSE to stop the graphic and
+     then to re-start the simulation with any key.
+     It is possible to control the horizontal scale by changing the
+     interval of the successive activations of the node that
+     contains the GRAPH instruction. The more frequent the
+     activations the more extended is the graph. <P>
+     The horizontal axis of the screen is divided in 10 parts.
+     If the total length of the axis is for example 531 pixels
+     (the number of horizontal pixels in the total screen
+     assumed 640 minus 17% for a free space at both sides)
+     each part has 83 pixels. At each new call and execution
+     of the instruction GRAPH the new point is advanced one
+     pixel so it takes 83 time units to advance a part. If
+     successive calls are made each 0.125 time units, the
+     part represents the part of the curve generated in
+     83 * 0.125 = 6.64 units of simulation time. If the calls
+     are made each 0.0625 time units, the same part of the
+     graph represents the curve generated in only 3.32 units
+     of time. The represented curve appears then stretched
+     twice in the horizontal direction.<P>
+     <B>This instruction can be used in nodes of any type</B>.
+       <P>
+     Examples:
+<OL><LI>    <PRE>        Aa ::     IT := Dta; Y := SIN(2 * PI / 2.0 * TIME);
+        Ag ::     IT := Dtg;
+                     GRAPH(0, 20, BLACK; TIME: 7: 1, WHITE;
+                       Y: 7: 1, Sinus, -2, 2, LIGHTBLUE);
+        INIT TSIM := 20; ACT(Aa, 0); ACT(Ag, 0);
+                 Dtg := 0.00753125;
+                 Dta := 0.0150625;
+        DECL VAR Dta, Dtg, Y: REAL;</PRE>
+          A sinusoidal curve is displayed. Note that each calculated
+     point is displayed two times, because Dtg is half of Dta.
+     As a complete wave takes 2.0 units of time, in a screen
+     as the described above each horizontal division is
+     53 * 0.00753125 = 0.39915 and in the 10 divisions (3.9915)
+     enter almost 2 waves.<LI>     <PRE>        Entrance      (I)   ::  IT := EXPO(TBA); ACT(Gra, 0);
+        Teller        (R)   ::  STAY := EXPO(Tat, 2);
+        Exit          (E)   ::  ACT(Gra, 0);
+        Gra           (A)   ::  GRAPH(0, 18000, BLACK; TIME: 6: 0, WHITE;
+                                LL(EL_Taq): 6: 0, Queue, 0, 100, GREEN);</PRE>
+     The program is a simulation of a simple bank teller and a
+     graphic of the queue is made. Each time a client enters
+     or leaves the Teller. the Gra node is activated and the
+     length of the queue (EL of Teller) is put into the graph.
+</OL>     
+     See examples 14, 15, 16, 17, 18, 19 (GLIDER examples book).
+<P>
+     <HR><A NAME="tex2html183" HREF="node13.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html181" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html175" HREF="node11.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html184" HREF="node13.html">INTI allows interactive change </A>
+<B>Up:</B> <A NAME="tex2html182" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html176" HREF="node11.html">FILE writes values in </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

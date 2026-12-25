@@ -1,0 +1,99 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Function</TITLE>
+<META NAME="description" CONTENT="Function">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html407" HREF="node27.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html405" HREF="node23.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html399" HREF="node25.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html408" HREF="node27.html">Relation with other nodes</A>
+<B>Up:</B> <A NAME="tex2html406" HREF="node23.html">R (Resource) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html400" HREF="node25.html">Activation</A>
+<BR> <P>
+<H2><A NAME="SECTION00143000000000000000">Function</A></H2>
+<P>
+ <OL><LI> If there is no RELEASE instruction, the departing of a message from
+ the IL is automatically made as follows:
+ when the depart event pointing to the node is executed, the message
+ with the time of depart XT equals to the actual value of TIME
+ (i.e., the time of the departing event) is extracted from the IL
+ and sent to the successor nodes. If there are more than one successor
+ node, copies are sent to all of them. The value of the freed and used
+ resource account is updated (see 3 below)
+ The part of the code used
+ by the system to process the departing message is only executed
+ one time in the event and is not repeated during the scanning of the
+ network.<LI> The user can  control the departing process of the message
+ by means of a RELEASE instruction. This is only executed
+ if the R type node is activated by an event that refers to the
+ node. The associated instruction is executed only
+ one time at the beginning of the event and not repeated during
+ the scanning of the network. <BR> 
+ The execution begins, as in the automatic case, by seeking the
+ first message with an exit time XT equal to the actual TIME.
+ If it is not found, a message error of &quot;empty list&quot; is given.
+ If it is found, the message is extracted, the fields are copied
+ in the field variables and the user's code in the associated
+ instruction is executed. This code must have a SENDTO instruction
+ to send the message to one (or various) successor nodes. Before
+ this sending, the fields of the message are updated at the
+ values of the field variables.<LI>  After the sending of the message the capacity of the node
+ is updated adding the value of the USE field to the free capacity
+ (variable <code>F_&lt;node&gt;</code>) and subtracting the value of USE to the used
+ capacity (variable <code>U_&lt;node&gt;</code>). This resource freeing can be
+ inhibited if a NOTFREE procedure appears
+ in the associated instruction of the RELEASE instruction. This is used
+ in applications in which some items abandon the resource, but
+ this requires an additional time to be available again. The
+ freeing is made elsewhere by a FREE procedure at a latter time.<LI> The part of the code that passes the messages to the EL
+ (accepting function) is executed when the EL is not empty.
+ It examines the messages in the EL starting from the first.
+ For each examined message the fields are passed to the field variables.
+ and the user's instructions in this part are executed. One
+ of them may be a <code>STAY := &lt;expression&gt;</code> instruction.
+ The required amount of resource (USE field) is compared with
+ the available resource (<code>F_&lt;node&gt;</code> variable). If USE is greater
+ than <code>F_&lt;node&gt;</code>, the message remains in the EL and the scanning
+ of the EL continues. Otherwise, the message is extracted, the event of
+ its future departing is scheduled (if there was an STAY instruction)
+ and the message is added at the end of the IL.<BR> 
+ The capacity of the R node is updated subtracting the value of the
+ USE field of the message to the free capacity
+ (variable <code>F_&lt;node&gt;</code>) and adding the value of USE
+ to the used  capacity (variable <code>U_&lt;node&gt;</code>).
+ The scan of the EL continues to look for other candidates to use
+ the resource.
+ If there is not STAY instruction and one message enters the IL,
+ no departing event is generated. The message will remain in the IL
+ until it is extracted by an instruction REL (see 6.18), that refers
+ to the IL of the node. It extracts the first message without
+ assigned exit time; it updates the quantity of free and used resource
+ and it sends the message to the desired node. <BR> 
+ It is important to remark, that the EL is examined and the user's
+ code executed even if there is not resource available. If the
+ user wants to avoid repetition of all the code or part of it,
+ she or he must program the conditions for that omission.
+<P>
+Example:
+<P>
+  <code>IF F_Parking &gt; 0 THEN STAY := LOGNORMAL(TPark, DTPark)</code>
+  <P>
+ avoids to compute the STAY if there is no room in Parking.<LI> If there is the instruction PREEMPTION (see 6.17), some of the above
+ operations are modified.<LI> If the capacity of the node was defined as MAXREAL, it is
+ assumed to be infinite and no update is made in the free or used
+ capacity.
+</OL><HR><A NAME="tex2html407" HREF="node27.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html405" HREF="node23.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html399" HREF="node25.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html408" HREF="node27.html">Relation with other nodes</A>
+<B>Up:</B> <A NAME="tex2html406" HREF="node23.html">R (Resource) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html400" HREF="node25.html">Activation</A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

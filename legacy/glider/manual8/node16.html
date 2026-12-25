@@ -1,0 +1,41 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="BER random value from a Bernoulli distribution">
+   <meta name="keywords" content="manual8">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>BER random value from a Bernoulli distribution</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual8.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html221" HREF="node17.html"></a><a href="node17.html" NAME="tex2html221"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html219" HREF="node1.html"></a><a href="node1.html" NAME="tex2html219"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html213" HREF="node15.html"></a><a href="node15.html" NAME="tex2html213"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html222" HREF="node17.html"></a></b><a href="node17.html" NAME="tex2html222">BETA
+random value from </a><b>Up:<a NAME="tex2html220" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html220">FUNCTIONS</a><b>Previous:<a NAME="tex2html214" HREF="node15.html"></a></b><a href="node15.html" NAME="tex2html214">MODUL
+rest from dividing</a>
+<h1>
+<a NAME="SECTION001150000000000000000"></a>BER random value from a Bernoulli
+distribution</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; BER(&lt;real expression>, / &lt;stream> /);</pre>
+Returns the BOOLEAN value TRUE with a probability equal to the value of
+<tt>&lt;real expression></tt> and FALSE with a probability of <tt>1 - &lt;real
+expression></tt>. The probabilities are computed with random numbers taken
+from the stream indicated by <tt>&lt;stream></tt>. This is an integer from
+1 to 10. If omitted, 1 is assumed.
+<p>&nbsp;Example:
+<pre>&nbsp;&nbsp;&nbsp; IF BER(0.6) THEN SENDTO(LargeDep) ELSE SENDTO(SmallDep);</pre>
+At random 60 % of the times the messages are sent to <tt>LargeDep</tt>.
+40 % to <tt>SmallDep</tt>.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:39:21 PST 2000</i>
+</body>
+</html>

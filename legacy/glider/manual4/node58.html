@@ -1,0 +1,56 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Examples</TITLE>
+<META NAME="description" CONTENT="Examples">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html742" HREF="node59.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html740" HREF="node52.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html736" HREF="node57.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html743" HREF="node59.html">General type nodes</A>
+<B>Up:</B> <A NAME="tex2html741" HREF="node52.html">A (Autonomous) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html737" HREF="node57.html">Indexes</A>
+<BR> <P>
+<H2><A NAME="SECTION00186000000000000000">Examples</A></H2>
+<P>
+<OL><LI> <PRE>    Print (A) :: IT := 365; Annual;</PRE>
+   Each 365 unit times the procedure Annual is called (for instance
+   to print a report of the state of the model).
+   The node must be activated for the first time from other node or
+   from the INIT section.<LI>   <PRE>    GraphProPri (A) ::   IT := 0.125;
+                         GRAPH(0, 50, BLACK, TIME: 6: 1, WHITE;
+                               Prod: 7: 1, Production, 0, 1000, RED;
+                               Price: 7: 1, PriceInd, 0, 2, Yellow);</PRE>
+   Each interval time of 0.125 units (8 times per year) points with
+   the new values of <code>Prod</code> and <code>Price</code> are added to
+   the time graphic and united by a line to the previous point.
+   The node must be activated for the first time from other nodes or
+   from the INIT section.<LI>   <PRE>    NewStr (A) NewSource ::  IT := 0.5;
+                             If CondStCh THEN
+                                         BEGIN
+                                           ACT(NewSource, 0);
+                                           CREATE(MessSource)
+                                           SENDTO(NewSource);
+                                           DEACT(Inst3);
+                                           ACT(Proc4, 12);
+                                           STAT;
+                                           CLRSTAT;
+                                         END;</PRE>
+   Each 0.5 units of time the boolean function <code>CondStCh</code>
+   (that may compute conditions for a structural change)
+   is evaluated. If it is TRUE, the nodes <code>NewSource</code> and,
+   with a delay, <code>Proc4</code> are activated. The <code>Inst3</code>
+   is deactivated. A message is sent to the newly  activated node. 
+   The statistics are displayed and then initialized for a new
+   statistical gathering.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

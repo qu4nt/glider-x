@@ -1,0 +1,244 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="FUNCTIONS">
+   <meta name="keywords" content="manual8">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>FUNCTIONS</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual8.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html42" HREF="node2.html"></a><a href="node2.html" NAME="tex2html42"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html40" HREF="index.html"></a><a href="index.html" NAME="tex2html40"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html34" HREF="index.html"></a><a href="index.html" NAME="tex2html34"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html43" HREF="node2.html"></a></b><a href="node2.html" NAME="tex2html43">LL
+number of messages </a><b>Up:<a NAME="tex2html41" HREF="index.html"></a></b><a href="index.html" NAME="tex2html41">No
+Title</a><b>Previous:<a NAME="tex2html35" HREF="index.html"></a></b><a href="index.html" NAME="tex2html35">No
+Title</a>
+<h1>
+<a NAME="SECTION00100000000000000000"></a>FUNCTIONS</h1>
+The GLIDER provides a set of functions that give values of characteristics
+of the lists, some simple mathematical functions (besides those provided
+by the Pascal language) and some random functions that generate random
+variates. These functions can be used in any place in the INIT and NETWORK
+sections in which a variable of the same type is allowed. Here is a list
+of these functions an the returned values.
+<ol>
+<li>
+LL number of messages of a list.</li>
+
+<li>
+&nbsp;MAXL maximum number of messages of a list.</li>
+
+<li>
+&nbsp;MINL minimum number of messages of a list.</li>
+
+<li>
+&nbsp;MEDL mean length of a list.</li>
+
+<li>
+&nbsp;DMEDL deviation of the mean length of a list.</li>
+
+<li>
+&nbsp;MSTL mean time of staying time in a list.</li>
+
+<li>
+&nbsp;DMSTL deviation of the mean time of staying time in a list.</li>
+
+<li>
+&nbsp;TFREE time that the list was free.</li>
+
+<li>
+&nbsp;ENTR number of entries in a list.</li>
+
+<li>
+&nbsp;MAX maximum value of a pair of real expressions.</li>
+
+<li>
+&nbsp;MAXI maximum value of a pair of integer expressions.</li>
+
+<li>
+&nbsp;MIN minimum value of a pair of real expressions.</li>
+
+<li>
+&nbsp;MINI minimum value of a pair of integer expressions.</li>
+
+<li>
+&nbsp;MODUL rest from dividing two real expressions.</li>
+
+<li>
+&nbsp;BER random value from a Bernoulli distribution.</li>
+
+<li>
+&nbsp;BETA random value from a Beta distribution.</li>
+
+<li>
+&nbsp;BIN random value from a Binomial distribution.</li>
+
+<li>
+&nbsp;ERLG random value from an Erlang distribution.</li>
+
+<li>
+&nbsp;EXPO random value from an Exponential distribution.</li>
+
+<li>
+&nbsp;GAMMA random value from a Gamma distribution.</li>
+
+<li>
+&nbsp;GAUSS random positive value from a Normal distribution.</li>
+
+<li>
+&nbsp;LOGNORM random value from a Lognormal distribution.</li>
+
+<li>
+&nbsp;NORM random value from a Normal distribution.</li>
+
+<li>
+&nbsp;POISSON random value from a Poisson distribution.</li>
+
+<li>
+&nbsp;RAND random value from a Multivariate distribution.</li>
+
+<li>
+&nbsp;TRIA random value from a Triangular distribution.</li>
+
+<li>
+&nbsp;UNIF random value from a real Uniform distribution.</li>
+
+<li>
+&nbsp;UNIFI random value from an integer Uniform distribution.</li>
+
+<li>
+&nbsp;WEIBULL random value from a Weibull distribution.</li>
+</ol>
+
+<p><br>
+<hr>
+<ul>
+<li>
+<a NAME="tex2html44" HREF="node2.html#SECTION00110000000000000000"></a><a href="node2.html#SECTION00110000000000000000" NAME="tex2html44">LL
+number of messages of a list</a></li>
+
+<li>
+<a NAME="tex2html45" HREF="node3.html#SECTION00120000000000000000"></a><a href="node3.html#SECTION00120000000000000000" NAME="tex2html45">MAXL
+maximum number of messages of a list</a></li>
+
+<li>
+<a NAME="tex2html46" HREF="node4.html#SECTION00130000000000000000"></a><a href="node4.html#SECTION00130000000000000000" NAME="tex2html46">MINL
+minimum number of messages of a list</a></li>
+
+<li>
+<a NAME="tex2html47" HREF="node5.html#SECTION00140000000000000000"></a><a href="node5.html#SECTION00140000000000000000" NAME="tex2html47">MEDL
+mean length of a list</a></li>
+
+<li>
+<a NAME="tex2html48" HREF="node6.html#SECTION00150000000000000000"></a><a href="node6.html#SECTION00150000000000000000" NAME="tex2html48">DMEDL
+deviation of the mean length of a list</a></li>
+
+<li>
+<a NAME="tex2html49" HREF="node7.html#SECTION00160000000000000000"></a><a href="node7.html#SECTION00160000000000000000" NAME="tex2html49">MSTL
+mean waiting time in a list</a></li>
+
+<li>
+<a NAME="tex2html50" HREF="node8.html#SECTION00170000000000000000"></a><a href="node8.html#SECTION00170000000000000000" NAME="tex2html50">DMSTL
+deviation of mean waiting time in a list</a></li>
+
+<li>
+<a NAME="tex2html51" HREF="node9.html#SECTION00180000000000000000"></a><a href="node9.html#SECTION00180000000000000000" NAME="tex2html51">TFREE
+time that the list was free</a></li>
+
+<li>
+<a NAME="tex2html52" HREF="node10.html#SECTION00190000000000000000"></a><a href="node10.html#SECTION00190000000000000000" NAME="tex2html52">ENTR
+number of entries in a list</a></li>
+
+<li>
+<a NAME="tex2html53" HREF="node11.html#SECTION001100000000000000000"></a><a href="node11.html#SECTION001100000000000000000" NAME="tex2html53">MAX
+maximum value of a pair of real expressions</a></li>
+
+<li>
+<a NAME="tex2html54" HREF="node12.html#SECTION001110000000000000000"></a><a href="node12.html#SECTION001110000000000000000" NAME="tex2html54">MAXI
+maximum value of a pair of integer expressions</a></li>
+
+<li>
+<a NAME="tex2html55" HREF="node13.html#SECTION001120000000000000000"></a><a href="node13.html#SECTION001120000000000000000" NAME="tex2html55">MIN
+minimum value of a pair of real expressions</a></li>
+
+<li>
+<a NAME="tex2html56" HREF="node14.html#SECTION001130000000000000000"></a><a href="node14.html#SECTION001130000000000000000" NAME="tex2html56">MINI
+minimum value of a pair of integer expressions</a></li>
+
+<li>
+<a NAME="tex2html57" HREF="node15.html#SECTION001140000000000000000"></a><a href="node15.html#SECTION001140000000000000000" NAME="tex2html57">MODUL
+rest from dividing two real expressions</a></li>
+
+<li>
+<a NAME="tex2html58" HREF="node16.html#SECTION001150000000000000000"></a><a href="node16.html#SECTION001150000000000000000" NAME="tex2html58">BER
+random value from a Bernoulli distribution</a></li>
+
+<li>
+<a NAME="tex2html59" HREF="node17.html#SECTION001160000000000000000"></a><a href="node17.html#SECTION001160000000000000000" NAME="tex2html59">BETA
+random value from a Beta distribution</a></li>
+
+<li>
+<a NAME="tex2html60" HREF="node18.html#SECTION001170000000000000000"></a><a href="node18.html#SECTION001170000000000000000" NAME="tex2html60">BIN
+random value from a Binomial distribution</a></li>
+
+<li>
+<a NAME="tex2html61" HREF="node19.html#SECTION001180000000000000000"></a><a href="node19.html#SECTION001180000000000000000" NAME="tex2html61">ERLG
+random value from an Erlang distribution</a></li>
+
+<li>
+<a NAME="tex2html62" HREF="node20.html#SECTION001190000000000000000"></a><a href="node20.html#SECTION001190000000000000000" NAME="tex2html62">EXPO
+random value from an Exponential distribution</a></li>
+
+<li>
+<a NAME="tex2html63" HREF="node21.html#SECTION001200000000000000000"></a><a href="node21.html#SECTION001200000000000000000" NAME="tex2html63">GAMMA
+random value from a Gamma distribution</a></li>
+
+<li>
+<a NAME="tex2html64" HREF="node22.html#SECTION001210000000000000000"></a><a href="node22.html#SECTION001210000000000000000" NAME="tex2html64">GAUSS
+random positive value from a Normal distribution.</a></li>
+
+<li>
+<a NAME="tex2html65" HREF="node23.html#SECTION001220000000000000000"></a><a href="node23.html#SECTION001220000000000000000" NAME="tex2html65">LOGNORM
+random value from a Lognormal distribution</a></li>
+
+<li>
+<a NAME="tex2html66" HREF="node24.html#SECTION001230000000000000000"></a><a href="node24.html#SECTION001230000000000000000" NAME="tex2html66">NORM
+random value from a Normal distribution</a></li>
+
+<li>
+<a NAME="tex2html67" HREF="node25.html#SECTION001240000000000000000"></a><a href="node25.html#SECTION001240000000000000000" NAME="tex2html67">POISSON
+random value from a Poisson distribution</a></li>
+
+<li>
+<a NAME="tex2html68" HREF="node26.html#SECTION001250000000000000000"></a><a href="node26.html#SECTION001250000000000000000" NAME="tex2html68">RAND
+random value from a multivariate distribution</a></li>
+
+<li>
+<a NAME="tex2html69" HREF="node27.html#SECTION001260000000000000000"></a><a href="node27.html#SECTION001260000000000000000" NAME="tex2html69">TRIA
+random value from a Triangular distribution</a></li>
+
+<li>
+<a NAME="tex2html70" HREF="node28.html#SECTION001270000000000000000"></a><a href="node28.html#SECTION001270000000000000000" NAME="tex2html70">UNIF
+random value from a real Uniform distribution</a></li>
+
+<li>
+<a NAME="tex2html71" HREF="node29.html#SECTION001280000000000000000"></a><a href="node29.html#SECTION001280000000000000000" NAME="tex2html71">UNIFI
+random value from an integer Uniform distribution</a></li>
+
+<li>
+<a NAME="tex2html72" HREF="node30.html#SECTION001290000000000000000"></a><a href="node30.html#SECTION001290000000000000000" NAME="tex2html72">WEIBULL
+random value from a Weibull distribution</a></li>
+</ul>
+
+<p><br>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:39:21 PST 2000</i>
+</body>
+</html>

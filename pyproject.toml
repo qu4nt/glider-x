@@ -1,0 +1,83 @@
+[project]
+name = "glider-x"
+version = "0.1.0.dev0"
+description = "Hybrid discrete-continuous simulation in Python"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "LicenseRef-3-Clause-BSD-NON-AI"
+license-files = ["LICENSE"]
+authors = [{ name = "GLIDER-X contributors" }]
+keywords = ["simulation", "discrete-event", "continuous-time", "hybrid", "glider"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering",
+  "Typing :: Typed",
+]
+dependencies = ["numpy>=2.0"]
+
+[project.scripts]
+glider-x = "gliderx.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/qu4nt/glider-x"
+Repository = "https://github.com/qu4nt/glider-x"
+Issues = "https://github.com/qu4nt/glider-x/issues"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "gliderx"
+module-root = "src"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["legacy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PERF", "PIE", "PT"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["gliderx"]
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+pythonpath = ["src"]
+
+[tool.coverage.run]
+branch = true
+source = ["gliderx"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.179.0",
+    "mkdocstrings-python>=2.0.12",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+    "zensical>=0.1.8",
+]

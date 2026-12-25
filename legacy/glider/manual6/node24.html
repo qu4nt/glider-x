@@ -1,0 +1,129 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>SENDTO sends messages in process to lists</TITLE>
+<META NAME="description" CONTENT="SENDTO sends messages in process to lists">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html303" HREF="node25.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html301" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html295" HREF="node23.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html304" HREF="node25.html">STATE controls activations and </A>
+<B>Up:</B> <A NAME="tex2html302" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html296" HREF="node23.html">SELECT selects messages from </A>
+<BR> <P>
+<H1><A NAME="SECTION001230000000000000000">SENDTO sends messages in process to lists</A></H1>
+<P>
+  Syntax:
+ <PRE>SENDTO(&lt; | &lt;pointer&gt;, | A | B |&gt;| FIRST | LAST |&gt;, &lt;destination list(s)&gt;);</PRE>
+ This instruction is used to send messages to one or more lists of
+ messages.<BR> 
+ <code>&lt;destination list&gt;</code> is a list of names of nodes or lists (they
+ may be of the form <code>EL_&lt;node&gt;</code> or <code>IL_&lt;node&gt;</code>)
+<P>
+ Message <B>in process</B> is sent to all these destinations (if the
+ list has more than one element, copies are sent at each destination).
+ If one destination is indicated by a node, it is assumed that it must
+ be sent to the EL of the node.<P>
+ The place in the destination list in which the message is put,
+ depends on the first parameter:
+ <UL><LI> LAST the message will be appended at the end of the list.<LI> FIRST the message will be put at the beginning of the list.<LI> <code>&lt;pointer&gt;, B</code> the message is put before
+ the pointed message.<LI> <code>&lt;pointer&gt;, A</code> the message is put after the
+ pointed message.<LI> If the first parameter is omitted, LAST is assumed.
+ </UL>
+<P>
+ When SENDTO is executed, the values in the field variables are passed
+ to the fields of the message and this is put in the indicated place.
+<P>
+ If this instruction is within an
+ <code>&lt;associated instruction&gt;</code> of a GLIDER
+ instruction, then the values in the <code>O_&lt;fields&gt;</code> are passed to
+ the message (except for the CREATE in which the field
+ variables are used).
+ In the case the SENDTO is in an  <code>&lt;associated instruction&gt;</code>, the
+ sent message is:
+ <UL><LI> In ASSEMBLE: the representant of the assembled messages.<LI> In COPYMESS: each copy made of the original message.<LI> In CREATE: the created message.<LI> In DEASSEMBLE: each message that is taken off the assembled list.<LI> In EXTR: the extracted message.<LI> In PREEMPTION: the removed (preempted) message.<LI> In REL: the extracted from the IL.<LI> In RELEASE: the extracted from the IL.<LI> In SCAN: the actually examined message.<LI> In SELECT: each selected message.<LI> In SYNCHRONIZE: each synchronized message.
+ </UL>
+ <B>SENDTO can be used in type G, L, I, D, E, A, and general type nodes,
+  and in the 
+ <code>&lt;associated</code> <code> instruction&gt;</code> of the GLIDER instructions indicated
+ above, such as in the RELEASE instruction.</B><P>
+ The nodes referred to in the SENDTO instruction must be explicitly
+ indicated in the list of successors, unless there are only one successor
+ and it is implicitly defined as such by being the following in the
+ program. <P>
+ If the successor is a multiple node, the user have three alternatives
+ to send a message to its ELs:
+<P>
+  <UL><LI> To indicate the desired index in the node specified in the
+       SENDTO.<LI> To use the reserved word MIN as index. In this case, the
+       message is sent to the first node for which the sum:
+      <code>SPMamp</code>&lt;Length&amp; <code>SPMamp</code> of the EL&gt; +&amp; <code>SPMamp</code>&lt;quantity of&amp; <code>SPMamp</code>
+used resource&gt;&amp;
+ is the minimum. That means the less engaged node of the array.<LI> To use the reserved word FREE as index. In this case, the
+       message is sent to the EL of the first node that has the EL
+       empty. If all the ELs have messages, the message is not sent.
+       This option only may be used in the code of a type G
+       node. Not sent messages remain in the EL of the node.
+ </UL>
+Examples:
+<OL><LI> <PRE>       Mail (D) :: SENDTO(Director, Secretary, File);</PRE>
+  Copies of the message received at <code>Mail</code> are sent to the nodes
+ <code>Director</code>, <code>Secretary</code>, and <code>File</code>.<LI> <PRE>       Discrim (G) Queue :: IF Class = Friend THEN SENDTO(FIRST, Queue)
+                                              ELSE SENDTO(LAST, Queue);</PRE><LI>  <PRE>       Parkman (G) Parkinglot[INO] :: SENDTO(Parkinglot[MIN]);
+       Parkinglot (R) Street :: STAY := GAMMA(Tpark, DevTpark);</PRE><LI> <PRE>    Ii                :: IT := 1; Pr := UNIFI(1, 4);
+
+    OrdQueue (G) LINE :: IF LineGate = Closed
+                         THEN
+                               BEGIN
+                               SCAN(EL_Line, Poin) IF Pr &gt; O_Pr 
+                               THEN STOPSCAN;
+                               IF Poin &lt; &gt; NIL THEN SENDTO(Poin, B, Line)
+                               ELSE SENDTO(LAST,Line);
+                               END
+                               ELSE SENDTO(Line);
+
+    Line (G)          :: STATE BEGIN
+                               IF LineGate = Closed THEN LineGate := Open
+                               ELSE LineGate := Closed;
+                               IT := 8
+                               END;
+                               IF LineGate = Open THEN SENDTO(Process);
+
+    INIT TSIM := 100; ACT(Ii, 0); LineGate := Open; ACT(Line, 8);
+
+    DECL TYPE Opcl = (Closed, Open);
+               VAR LineGate: Opcl; Poin: POINTER;
+               MESSAGES Ii(Pr: INTEGER);
+
+   END.</PRE> 
+ Messages, with priorities from 1 to 4 in the field <code>Pr</code>, arrive
+ at <code>OrdQueue</code> and they are passed to <code>Line</code>
+  if the variable <code>LineGate</code> has the value <code>Open</code>.
+   In this case, they continue to <code>Process</code>.
+ <code>LineGate</code> is <code>Open</code> and <code>Closed</code> each 8 time units.
+ If <code>LineGate</code> is closed, then when a message reaches
+  <code>OrdQueue</code>, a scan process of the EL of <code>Line</code> starts.
+  If a message in the EL is found
+ with priority less than the incoming message, then this is put before
+ of that in the EL. So, the EL is always ordered in decreasing order
+ of priority. In this system the entities that arrive when the gate is
+ open are allowed to pass, when they have to wait, they are sorted
+ according to their priority.      
+ This type of sorting may be more easily done using a type L node.
+</OL>
+ See examples 2, 6, 7, 8, 10, 11, 12, 13, 18 (GLIDER examples book).
+<P>
+ <HR><A NAME="tex2html303" HREF="node25.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html301" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html295" HREF="node23.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html304" HREF="node25.html">STATE controls activations and </A>
+<B>Up:</B> <A NAME="tex2html302" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html296" HREF="node23.html">SELECT selects messages from </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,63 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="TRANS transfers a message">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>TRANS transfers a message</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html305" HREF="node26.html"></a><a href="node26.html" NAME="tex2html305"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html303" HREF="node1.html"></a><a href="node1.html" NAME="tex2html303"><img SRC="up_motif.gif" ALT="up" height=24 width=26></a><a NAME="tex2html297" HREF="node24.html"></a><a href="node24.html" NAME="tex2html297"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html306" HREF="node26.html"></a></b><a href="node26.html" NAME="tex2html306">UNTRACE
+stops the tracing</a><b>Up:<a NAME="tex2html304" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html304">PROCEDURES</a><b>Previous:<a NAME="tex2html298" HREF="node24.html"></a></b><a href="node24.html" NAME="tex2html298">TRACE
+starts the tracing</a>
+<h1>
+<a NAME="SECTION001240000000000000000"></a>TRANS transfers a message</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; TRANS(&lt;origin list>, | FIRST | LAST| &lt;origin pointer> |, | A | B |,&nbsp;
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;destination list>, | FIRST | LAST | &lt;destination pointer> |);</pre>
+It is used to transfer a message from one position in a list to another
+position in another or the same list.
+<ul>
+<li>
+<tt>&lt;origin list></tt> is the name of the list from which the message
+is taken.</li>
+
+<li>
+&nbsp;<tt>FIRST | LAST | &lt;origin pointer></tt> indicates the position
+of the message to be sent.</li>
+
+<li>
+&nbsp;<tt>&lt;destination list></tt> is the name of the list to which the
+message has to be sent.</li>
+
+<li>
+&nbsp;<tt>| A | B | </tt>is only used if a <tt>&lt;destination pointer></tt>
+follows. It is used to indicate if the message has to be put after or before
+the position indicated by the pointer.</li>
+
+<li>
+&nbsp;<tt>FIRST | LAST | &lt;destination pointer></tt> indicates the position
+to which the message has to be sent.</li>
+</ul>
+<b>This procedure can be used in nodes of any type</b>.
+<p>Example:
+<pre>&nbsp;&nbsp;&nbsp;&nbsp; SCAN(IL_Depot, P_Item) IF Cost > 500 THEN STOPSCAN;
+&nbsp;&nbsp;&nbsp;&nbsp; TRANS(IL_Depot, P_Item, B, NewProc, P_Rear);</pre>
+After a scan in IL of node <tt>Dept</tt> the first message with <tt>Cost
+> 500</tt> is pointed. Then it is transferred to the EL of node <tt>NewProc</tt>
+before the element pointed by P_Rear.
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>

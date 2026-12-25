@@ -1,0 +1,47 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Values to Frequency Table Parameters</TITLE>
+<META NAME="description" CONTENT="Values to Frequency Table Parameters">
+<META NAME="keywords" CONTENT="manual3">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual3.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html67" HREF="node6.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html65" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html59" HREF="node4.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html68" HREF="node6.html">Values from DBASE IV </A>
+<B>Up:</B> <A NAME="tex2html66" HREF="node1.html">INITIALIZATIONS</A>
+<B> Previous:</B> <A NAME="tex2html60" HREF="node4.html">Values to Functions Given </A>
+<BR> <P>
+<H1><A NAME="SECTION00140000000000000000">Values to Frequency Table Parameters</A></H1>
+<P>
+  The definition of these tables is given in 2.7. To assign values to the
+  parameters, after a heading TABLES, the following assignation
+  have to be made: 
+<P>
+  <code>&lt;table name&gt; := &lt;initial  value&gt;, &lt;number of intervals&gt;,</code> 
+<code>&lt;wide of the interval&gt;;</code> 
+<P>
+  <code>&lt;table name&gt;</code> is a name declared as table in DECL.<BR> 
+  <code>&lt;initial  value&gt;</code> is a real value.<BR> 
+  <code>&lt;number of intervals&gt;</code> is an integer value.<BR> 
+  <code>&lt;wide of the interval&gt;</code> is a real value.<P>
+  The system adds lower class for the values below
+  <code>&lt;initial value&gt;</code>  and an upper class for the values beyond the
+  last class.
+   <P>
+   Examples:
+<P>
+   <PRE>     TABLES  TABTba := 0.0, 8, 5.0; TFrTemp := 32, 12, 5;</PRE>
+   <code>TABTba</code> is a frequency table for values from 0 to 40
+   (8 intervals of wide 5).
+<P>
+  <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:16:38 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,94 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Example of discrete simulation</TITLE>
+<META NAME="description" CONTENT="Example of discrete simulation">
+<META NAME="keywords" CONTENT="manual">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html93" HREF="node5.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html91" HREF="node3.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html85" HREF="node3.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html95" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html94" HREF="node5.html">Example of continuous simulation</A>
+<B>Up:</B> <A NAME="tex2html92" HREF="node3.html">Characteristics of the GLIDER </A>
+<B> Previous:</B> <A NAME="tex2html86" HREF="node3.html">Characteristics of the GLIDER </A>
+<BR> <P>
+<H2><A NAME="SECTION00211000000000000000">Example of discrete simulation</A></H2>
+.
+Railroad System<A NAME="tex2html3" HREF="footnode.html#83"><IMG  ALIGN=BOTTOM ALT="gif" SRC="foot_motif.gif"></A>.
+  <PRE>  In a simple railroad system, trains, with a number of coaches equal
+  to a random number from 16 to 20,  depart from a station each 45
+  minutes. After 25 minutes of travel, the trains reach their destination.
+  The program writes the time of arrival and the number of coaches.
+  For clarity, in all the manual, GLIDER and Pascal reserved words are in 
+  upper case letters; user identifications are in lower cases with normally 
+  the first letter in upper case. 
+
+  NETWORK
+   Depart   (I) Railroad      :: Coaches := UNIFI(16,20); IT := 45;
+   Railroad (R) Destination   :: STAY := 25;
+   Destination (E)            :: WRITELN('A train arrives at time:',
+                                    TIME, 'Its length is', Coaches);
+                                 PAUSE;
+
+  INIT TSIM := 1300; ACT(Depart, 0);
+
+  DECL MESSAGES Depart(Coaches: INTEGER);
+             STATISTICS ALLNODES;
+  END.</PRE>   The program has the following <B>sections</B>:
+ <UL><LI>   Heading section with title and explanations.<LI>   NETWORK section that describes the nodes (subsystems) and the
+         relations among them.<LI>   INIT section that sets the simulation time and the node
+    to be firstly activated at simulation start. It may include other
+    initializations (see Chapter 3).<LI>   DECL section that declares the structure of the messages and
+    the statistics required. It may include declarations
+    of other variables and elements of the program (see Chapter 2).
+ </UL>
+<P>
+   It follows a description of the NETWORK section and its functions:
+   After each node name follows a letter between parenthesis
+   indicating its type and the <B>successor</B> node to which messages can
+   be sent.
+   <B>Depart</B> is a node of I (Input) type. When executed, it generates
+   a message and sends it to the successor node <B>Railroad</B>. The message
+   in this example represents a train. It has an integer type field
+   called <B>Coaches</B>, that indicates the number of
+   coaches. In the code of the node (after the separator ::) this field
+   is set to a value given by a GLIDER function UNIFI that produces
+   a random integer number, in this case between 16 and 20.
+   A new activation of the <B>Depart</B> node is scheduled after an Interval
+   Time of 45 time units.<P>
+   The node <B>Railroad</B> is of R (Resource) type. When executed, it
+   processes the message and it stores it temporarily in an internal list
+   (IL). The code sets, by means of the GLIDER instruction STAY,
+   that the message must remain in the node for a time equal to 25.
+   When the message is released. it is sent to the node
+   <B>Destination</B>.<P>
+   The node <B>Destination</B> is of E (Exit) type. It takes the
+   message, executes the instruction of the code
+   (it writes, for instance: &quot;A train arrives at 140. Its length is 17&quot;)
+   and it deletes the message. See that the value (17) is transported
+   by the message in the variable <B>Coaches</B>. After writing, the program
+   stops (instruction PAUSE)
+   and when any key is pressed the simulation continues.
+   New trains are generated in <B>Depart</B> each 45 units time,
+   then they pass to <B>Railroad</B>, and so on.<P>
+   The above source program is the input to the compiler system that
+   translates it and runs the simulation. 
+   The <B>simulation time</B> is not the real processing time. It takes the
+   value at each event. At the beginning is 0, when the first train
+   arrives is 25, when the second train departs is 45, when the
+   second train arrives it is 70, when the third train departs it
+   is 90, etc.
+<P>
+   <HR><A NAME="tex2html93" HREF="node5.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html91" HREF="node3.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html85" HREF="node3.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html95" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html94" HREF="node5.html">Example of continuous simulation</A>
+<B>Up:</B> <A NAME="tex2html92" HREF="node3.html">Characteristics of the GLIDER </A>
+<B> Previous:</B> <A NAME="tex2html86" HREF="node3.html">Characteristics of the GLIDER </A>
+<P><ADDRESS>
+<I>Marta Sananes-Domingo <BR>
+Fri Mar 17 10:05:26 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

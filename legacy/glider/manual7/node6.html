@@ -1,0 +1,48 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>DEACT deactivates a node</TITLE>
+<META NAME="description" CONTENT="DEACT deactivates a node">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html115" HREF="node7.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html113" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html107" HREF="node5.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html116" HREF="node7.html">DEBLOCK suppresses blocking of </A>
+<B>Up:</B> <A NAME="tex2html114" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html108" HREF="node5.html">CLRSTAT re-starts the gathering </A>
+<BR> <P>
+<H1><A NAME="SECTION00150000000000000000">DEACT deactivates a node</A></H1>
+<P>
+ Syntax:
+ <PRE>    DEACT(&lt;node name&gt;);</PRE>
+ It is used to deactivate a node, i.e. to suppress the future event
+ that would turn out it active. A typical use is to stop the
+ integration in a C type of node that solve differential equations.
+<P>
+ <B>This procedure can be used in nodes of any type</B>.<P>
+ Examples: 
+ <PRE>    Growth (c) :: Diameter' := KGrowth * (1 - Diameter / DMax) * Diameter;
+                            If Diameter &gt; 50 then DEACT(Growth);
+                            CREATE(CutMessage) SENDTO(Saw);</PRE>
+ While the node <code>Growth</code> is active, it computes the change in time
+ according to the shown differential equation (logistic growth).
+ When the variable <code>Diameter</code> exceeds 50, the process of integration
+ is stopped and a message is created and sent to <code>Saw</code>. 
+ <PRE>       Warning (I) :: IT := Week; SENDTO(Debtor);
+                      IF Number &gt; Enough THEN
+                      BEGIN DEACT(Warning); ACT(Procedure3, 0) END;</PRE>
+  The node <code>Warning</code> produces messages and sends them to <code>Debtor</code>.
+  When the NUMBER of the messages exceeds the value <code>Enough</code>,
+  the sending is stopped and the node <code>Procedure3</code> is activated.
+<P>
+  <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

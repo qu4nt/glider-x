@@ -1,0 +1,80 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>GFUNCTIONS</TITLE>
+<META NAME="description" CONTENT="GFUNCTIONS">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html158" HREF="node13.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html156" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html150" HREF="node11.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html159" HREF="node13.html">TABLES</A>
+<B>Up:</B> <A NAME="tex2html157" HREF="node1.html">DECLARATIONS</A>
+<B> Previous:</B> <A NAME="tex2html151" HREF="node11.html">MESSAGES </A>
+<BR> <P>
+<H1><A NAME="SECTION00160000000000000000">GFUNCTIONS</A></H1>
+<P>
+ GLIDER allows to define functions of one variable given by a set
+ of <B>pairs of values</B> (points).  The first element of the pair
+ is the value of the argument (it belongs to the domain). The second
+ is the corresponding value of the function. The type of the argument,
+ type of the function and the method of interpolation must be declared.
+ This declaration has the heading GFUNCTIONS followed by declarations with
+ syntax:
+<P>
+     <PRE>       &lt;function identifier&gt; &lt;interpolation method&gt;
+       (&lt;argument type&gt;) : &lt;function type&gt; : &lt;maximum number of points&gt;;</PRE>
+     <code>&lt;interpolation method&gt;</code> indicates the method to be used
+     to compute values for intermediate values of arguments not given
+     in the set of pairs.
+     The methods may be:
+     <UL><LI> <code>DISC</code>: intermediate values are not allowed. The function is
+      only defined for the values given in the set of pairs.<LI> <code>STAIR</code>: the function value corresponding to an intermediate
+       value of the argument is the corresponding to the
+       more near value of the arguments in the set of values lesser 
+       than the given argument, i.e., the function is
+       supposed piecewise constant and continuous from the right.<LI> <code>POLYG</code>: a linear interpolation is used.<LI> <code>SPLINE</code>: a cubic spline interpolation is used.<LI> <code>FREQ</code>: is not an interpolation method. The value of the
+      function is taken at random among the possible values of the
+      first element of each pair. The second element is interpreted
+      as proportional to the probability of the corresponding first
+      value.
+     </UL>
+<P>
+    <code>&lt;argument type&gt;</code> and <code>&lt;function type&gt;</code> may
+    conform with the following table:
+     <PRE><TT> 
+                   		<I>argument</I>           		<I>value</I>
+<P>
+     DISC          		enumerate or real        		enumerate or real
+<P>
+     STAIR         		real                     		real
+<P>
+     POLYG         		real                     		real
+<P>
+     SPLINE        		real                     		real
+<P>
+     FREQ          		enumerate or real        		real (&gt;=0)
+<P>
+</TT></PRE>
+  <code>&lt;maximum number of points&gt;</code> is a positive integer that indicates
+  the maximum number of pairs of values that define the function. <P>
+  In 3.3 the assignation of the set of pairs of values to a function
+  is described. <P>
+  Example:
+<P>
+  <PRE> GFUNCTIONS Temp POLYG (REAL): REAL: 8;
+            pH SPLINE(REAL): REAL: 12;
+            Price STAIR (REAL): REAL: 9;
+            CarTyp FREQ (CarType): REAL: 8;
+            Cost DISC (Size): REAL: 5;</PRE>
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

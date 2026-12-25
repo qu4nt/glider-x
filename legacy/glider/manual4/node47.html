@@ -1,0 +1,46 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Function</TITLE>
+<META NAME="description" CONTENT="Function">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html630" HREF="node48.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html628" HREF="node44.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html622" HREF="node46.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html631" HREF="node48.html">Relation with other nodes</A>
+<B>Up:</B> <A NAME="tex2html629" HREF="node44.html">C (Continuous) type of </A>
+<B> Previous:</B> <A NAME="tex2html623" HREF="node46.html">Activation</A>
+<BR> <P>
+<H2><A NAME="SECTION00173000000000000000">Function</A></H2>
+<P>
+<OL><LI> In a C type node one or more systems of differential equations
+ are solved. The whole code is executed at each integration path
+ and the execution of the events of all the program interleaved
+ with those of the differential equations. On the other hand, the
+ C node can generate events and messages by conditions that may
+ depend on the values computed for the differential equations.
+ Thus, a symbiosis of continuous and discrete simulation is
+ complete.<LI> As the self-activations of the node do not produce scanning of the
+ network, all actions in the network that depend on the values
+ computed by the differential equations must be explicitly
+ programmed in the node (see examples below).
+ The C type node can be called to be executed at any time from
+ any other node. The calling instruction is: 
+<P><code>&lt;name of the C node &gt; (0);</code>               
+<P>When this happens the node solves the systems for the actual
+ value of the time and then the control goes back to the
+ calling code. So an updated value of the computed
+ variables can be used by the calling code. The C type node
+ continues solving the system at the originally prescribed
+ intervals.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,45 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>STAY schedules exit time from a R type node</TITLE>
+<META NAME="description" CONTENT="STAY schedules exit time from a R type node">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html323" HREF="node27.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html321" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html315" HREF="node25.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html324" HREF="node27.html">SYNCHRONIZE retains messages in </A>
+<B>Up:</B> <A NAME="tex2html322" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html316" HREF="node25.html">STATE controls activations and </A>
+<BR> <P>
+<H1><A NAME="SECTION001250000000000000000">STAY schedules exit time from a R type node</A></H1>
+<P>
+ Syntax:
+ <PRE>    STAY := &lt;real expression&gt;;</PRE>
+ It is used to assign value to the time that a processed message will
+ remains in the IL of a R type node.<P>
+ <B>It is only used in a R type node</B>.<P>
+ When executed a message enters the IL, an event is
+ scheduled in the future to extract this message. More exactly, an event
+ element is introduced in the FEL that refers to the R type node, to be
+ executed at a time TIME + STAY (with the assigned value for the STAY). The
+ index of the event is taken from the variable INO and the event parameter
+ will be the actual value of the variable IEV. If the node contains a
+ PREEMPTION instruction with a REMA parameter, the message must have a
+ REMA field. The system checks the value of this field. If its value is
+ not equal to zero, the time of execution of the event will be TIME + REMA.
+ See PREEMPTION instruction (6.17).
+ <P>
+See examples 1, 2, 3, 4, 5, 6, 7, 8 (with PREEMPTION and REMA), 9, 11, 12, 
+13, 17, 18 (GLIDER examples book).
+<P>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

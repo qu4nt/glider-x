@@ -1,0 +1,95 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>SYNCHRONIZE retains messages in the EL to release them together</TITLE>
+<META NAME="description" CONTENT="SYNCHRONIZE retains messages in the EL to release them together">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html333" HREF="node28.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html331" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html325" HREF="node26.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html334" HREF="node28.html">TITLE puts title to </A>
+<B>Up:</B> <A NAME="tex2html332" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html326" HREF="node26.html">STAY schedules exit time </A>
+<BR> <P>
+<H1><A NAME="SECTION001260000000000000000">SYNCHRONIZE retains messages in the EL to release them together</A></H1>
+<P>
+ Syntax:
+ <PRE>    SYNCHRONIZE(&lt;integer value&gt; | ALL | , | &lt;logic expression&gt; |
+                 EQUFIELD(&lt;field&gt;) | ) &lt;associated instruction&gt;;</PRE>
+ SYNCHRONIZE is used to retain messages that
+ come to a node, maybe at different times, and to release together
+ a set of them at the same time (synchronized) when certain
+ conditions are met.
+ The associated instruction must contain a SENDTO instruction to
+ send the synchronized set.  <P>
+ The instruction is suited to simulate synchronization processes
+ in assembling lines, and gathering items for batch processing.<P>
+<B>The instruction must be used in a node with an EL that has
+ the ability to send messages (nodes of G, L, D, and general type
+ with EL).</B> <P>
+ When this instruction is executed the EL is scanned from the
+ beginning. Each message (comparing message) is compared with those
+ (compared messages) that follow it. The first comparing message
+ is the first one in the EL. The values of the fields
+ of the comparing message are in the <code>field variables</code>.
+ Those of the
+ compared message are put in the <code>O_&lt;variables&gt;</code>.
+ The comparison
+ consists in the evaluation of the <code>&lt;logic expression&gt;</code>, that may include
+ <code>field variables</code> of the comparing
+ messages, 
+ <code>O_&lt;variables&gt;</code> of
+ the compared message and any other type of variables and
+ constants. If the expression is TRUE, both, the comparing and
+ compared messages, are <B>candidates</B> to be synchronized. When all
+ messages are compared, the second message in the EL is taken
+ as the new comparing message which is compared with those
+ that follow it. The process is repeated so that all the
+ possible comparisons are made. If at any point of the process a number of
+ candidates  reach the value expressed by <code>&lt;integer value&gt;</code>, then
+ synchronization is successful. Then, the synchronized messages are taken
+ out of the list one by one and  for each synchronized
+ message the  <code>&lt;associated instruction&gt;</code> is executed.
+ The whole process is then repeated to see if another successful
+ synchronization group of the required size is possible with the
+ remaining messages. <P>
+ If the parameter ALL is used, there is not limit for the
+ synchronized set.<P>
+ If the <code>&lt;logical expression&gt;</code> is reduced to the
+ constant TRUE, the messages are inconditionally synchronized
+ up to the specified number (or all the messages if ALL is used). <P>
+ If there is not successful synchronization at all, nothing is done and
+ the <code>&lt;associated instruction&gt;</code> is not executed. <P>
+ If the function  <code>EQUFIELD(&lt;field&gt;)</code> is used instead of the
+ <code>&lt;logical condition&gt;</code>,  messages with the
+ same values on  that field are synchronized.<P>
+ In all cases, it is assumed that all the messages in the EL have the
+ fields that are used by the synchronizing  conditions. <P>
+ The <code>&lt;associated instruction&gt;</code> executed for each
+ successful synchronization, may have instructions to change the
+ fields of the messages (assigning values to field
+ variables) and must have a SENDTO instruction to dispose of the message
+ that represents them. Note that this <code>&lt;associated instruction&gt;</code>
+ may change the values of variables in the <code>&lt;logical condition&gt;</code>
+ and in the <code>&lt;integer value&gt;</code>, so changing the synchronization
+ conditions for the next group or for a new execution of the
+ SYNCHRONIZE instruction.
+ If there was some successful synchronization, the variable SYNC is
+ put to TRUE, otherwise it is put to FALSE. <P>
+ See the instruction ASSEMBLE (6.1).
+ See example 11 (GLIDER examples book).
+<P>
+  <HR><A NAME="tex2html333" HREF="node28.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html331" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html325" HREF="node26.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html334" HREF="node28.html">TITLE puts title to </A>
+<B>Up:</B> <A NAME="tex2html332" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html326" HREF="node26.html">STAY schedules exit time </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

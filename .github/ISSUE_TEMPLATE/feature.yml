@@ -1,0 +1,44 @@
+name: Feature or task
+description: Propose a concrete piece of work for the backlog
+title: ""
+labels: ["type:task"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this needed? Link related ADRs, examples, or issues.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What should be delivered?
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: What should not be included?
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable conditions for closing this issue.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Tests and documentation
+      description: Required tests, examples, ADRs, or docs.
+  - type: textarea
+    id: review
+    attributes:
+      label: Human review checkpoint
+      description: What must the maintainer explicitly confirm?

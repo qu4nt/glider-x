@@ -1,0 +1,51 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Examples</TITLE>
+<META NAME="description" CONTENT="Examples">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html435" HREF="node30.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html433" HREF="node23.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html429" HREF="node28.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html436" HREF="node30.html">D (Decision) type nodes</A>
+<B>Up:</B> <A NAME="tex2html434" HREF="node23.html">R (Resource) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html430" HREF="node28.html">Indexes</A>
+<BR> <P>
+<H2><A NAME="SECTION00146000000000000000">Examples</A></H2>
+<P>
+<OL><LI>   <PRE>    Disposal (R) ::
+    --------------
+
+    INIT  Disposal := MAXREAL;</PRE>
+<P>
+   The node <code>Disposal</code> enters any quantity of messages
+   (compatible with memory available) in its IL .
+   They may be extracted by a REL instruction in other node.<LI>   <PRE>    Crane (R) Base :: RELEASE BEGIN Transported := TRUE;
+                                 NOTFREE; SENDTO(Base);
+                                 END;
+                                 STAY := GAMMA(Travel_T, Dev_T);</PRE>
+<P>
+   If the <code>Crane</code> is free (capacity 1 is assumed), a message (box)
+   takes it; it uses the resource for a time took from a GAMMA
+   distribution. When this time is over, the boolean field
+   <code>Transported</code> is put to TRUE and the message is sent
+   to <code>Base</code> without freeing the resource. This must be freed by
+   a REL instruction.<LI>   <PRE>    Sea (R) :: STAY := FTravelTime(VesselType);
+    ----------------------------------------
+
+    INIT    ...       Sea := MAXREAL;</PRE>
+<P>
+   The messages (vessels) enter the resource <code>Sea</code> of infinite capacity
+   and remain there for a time given by a function <code>FTravelTime</code> that
+   depends on <code>VesselType</code>.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

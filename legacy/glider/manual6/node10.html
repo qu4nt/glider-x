@@ -1,0 +1,57 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>EXTR extracts a message from a list</TITLE>
+<META NAME="description" CONTENT="EXTR extracts a message from a list">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html163" HREF="node11.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html161" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html155" HREF="node9.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html164" HREF="node11.html">FILE writes values in </A>
+<B>Up:</B> <A NAME="tex2html162" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html156" HREF="node9.html">DONODE prevents instruction execution </A>
+<BR> <P>
+<H1><A NAME="SECTION00190000000000000000">EXTR extracts a message from a list</A></H1>
+<P>
+ Syntax:
+ <PRE>    EXTR(&lt;list name&gt;, &lt;pointer&gt;) &lt;associate instruction&gt;;</PRE>
+ It is used to extract a message from a list of messages.  <BR> 
+ <code>&lt;list name&gt;</code> indicates the list.   <BR> 
+ <code>&lt;pointer&gt;</code>  is a variable declared of POINTER type or may be
+               FIRST or LAST.      <BR> 
+ The pointed message (or the first or last) is extracted, the values
+ of its fields are passed to the <code>O_&lt;variables&gt;</code> and the
+ <code>&lt;associate instruction&gt;</code> is executed. 
+ After this, the values in
+ the <code>O_&lt;variables&gt;</code> are passed to the fields of the messages.
+ The <code>&lt;associate instruction&gt;</code> must have a SENDTO 
+ instruction to send the message to a list. <P>
+ <B>This instruction can be used in any type of node and in the
+ associated instruction of a RELEASE</B>.<P>
+Example:
+ <PRE>  Process1 (R) Process2, ProcFile2 ::
+            RELEASE BEGIN SENDTO(Process2);
+            SCAN(IL_ProcFile1, PFile)
+                      IF NumP1 = O_NumP1 THEN STOPSCAN;
+            EXTR(IL_PartFile, PFile) SENDTO(ProcFile2)
+            END;
+            STAY := UNIF(32, 36);</PRE>
+ When a message (object to be processed) leaves the node
+ <code>Process1</code> is sent to <code>Process2</code>. Then a IL
+ (used to simulate a file) is
+ scanned until a message is found with the same value in the
+ field <code>NumP1</code> as the leaving message. The found message, that
+ is now pointed by the POINTER <code>PFile</code>, is extracted and sent
+ to the node <code>ProcFile2</code>.
+<P>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

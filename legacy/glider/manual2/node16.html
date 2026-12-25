@@ -1,0 +1,48 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>STATISTICS </TITLE>
+<META NAME="description" CONTENT="STATISTICS ">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html196" HREF="node17.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html194" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html190" HREF="node15.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html197" HREF="node17.html">  About this document </A>
+<B>Up:</B> <A NAME="tex2html195" HREF="node1.html">DECLARATIONS</A>
+<B> Previous:</B> <A NAME="tex2html191" HREF="node15.html">PROCEDURES </A>
+<BR> <P>
+<H1><A NAME="SECTION001100000000000000000">STATISTICS </A></H1>
+<P>
+ The GLIDER system collects statistics of nodes and variables.
+ The nodes and variables for which statistics are desired
+  must be specified by the user. After the heading STATISTICS, a list
+  of node identifiers and simple real variable identifiers may follow.<P>
+  The variables for which statistics are required, must be initialized
+  in INIT.<P>
+  If one of the elements of the list is the reserved word ALLNODES,
+  the statistics of all nodes are given.<P>
+  The statistics are always displayed at the end of the simulation run,
+  but they may also be called by the STAT procedure in the program or
+  by user's interruption during the execution of the program. <P>
+     <P>
+   Examples:
+   <PRE>    STATISTICS Dock, Crane, TotalWeight;</PRE>
+   Statistics of the nodes <code>Dock</code> and <code>Crane</code>, and the variable
+   TotalWeight will be displayed.
+   <PRE>    STATISTICS ALLNODES, TotalCash, Money[1], Money[2], 
+               NumberTrans;</PRE>
+   Statistics of all the nodes, and the variables 
+   <code>TotalCash, Money[1], Money[2],</code> and <code>NumberTrans</code> 
+   will be displayed.
+<P>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

@@ -1,0 +1,62 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Pointer types</TITLE>
+<META NAME="description" CONTENT="Pointer types">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html80" HREF="node5.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html78" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html72" HREF="node3.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html81" HREF="node5.html">Structured types</A>
+<B>Up:</B> <A NAME="tex2html79" HREF="node2.html">TYPE </A>
+<B> Previous:</B> <A NAME="tex2html73" HREF="node3.html">Simple types</A>
+<BR> <P>
+<H2><A NAME="SECTION00112000000000000000">Pointer types</A></H2>
+<P>
+   <UL><LI> <B>POINTER</B>: Is a general pointer type. Variables of this type may be
+     used as temporal storage for pointer values, i.e., values of addresses
+     of program elements (variables, functions or procedures) in the
+     space of memory locations at run time. <P>
+          Example: <code>VAR Ppa: POINTER;</code><LI> <B>Typed pointers</B>: They are specific pointer types. Variables of
+         specific pointer type may hold values of addresses
+         of program elements of the specified type in the space of memory
+         locations at run time. <P>
+         The syntax of the declaration is:<BR> 
+   <code>&lt;pointer type identifier&gt; = ^&lt;type identifier&gt;</code><BR> 
+   It defines a new pointer type to element values of the <code>identifier</code>
+    type, which may be a simple or structured type. <P>
+        Example:
+     <PRE>         Ptra = ^Train;
+         Train = Record
+                Engine: STRING[6];
+                Wagon: ARRAY[1 .. 16] of REAL;
+                Follows: Ptra;
+               END;</PRE>
+         If <code>PTrain: Ptra</code> is declared in the <code>VAR</code> subsection
+         of <code>DECL</code>, then the  pointer variable <code>PTrain</code>
+         is supposed to point to a record with the shown structure.
+         The variable <code>PTrain^.Wagon[3]</code> refers to the third array 
+         element of the field <code>Wagon</code> of the <code>Train</code> type record 
+         pointed by <code>PTrain</code>. <P>
+         These user's declared records are seldom used in GLIDER because
+         messages suffices for almost all the uses and they are
+         internally handled by GLIDER instructions and procedures.
+    </UL>
+<P>
+         Pointer variable value assignment results from dynamic memory
+         allocation (Pascal procedure NEW) or from direct assignment of
+         memory addresses values, as returned by function <code>ADDR( )</code>, for
+         instance. 
+         Pointer variables must be carefully used.
+<P>
+    <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

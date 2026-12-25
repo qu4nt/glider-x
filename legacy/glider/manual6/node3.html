@@ -1,0 +1,65 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>ASSI assigns values to arrays and multiple nodes</TITLE>
+<META NAME="description" CONTENT="ASSI assigns values to arrays and multiple nodes">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html93" HREF="node4.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html91" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html85" HREF="node2.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html94" HREF="node4.html">COPYMESS makes copies of </A>
+<B>Up:</B> <A NAME="tex2html92" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html86" HREF="node2.html">ASSEMBLE assembles messages in </A>
+<BR> <P>
+<H1><A NAME="SECTION00120000000000000000">ASSI assigns values to arrays and multiple nodes</A></H1>
+<P>
+   Syntax:
+ <PRE>    ASSI&lt;| &lt;variable&gt; | &lt;node&gt; |  /range/ := &lt;nest of constants&gt;;</PRE>
+<P>
+  This instruction is used to assign values to arrays of any
+  number of indexes or capacity to multiple nodes.<BR> 
+  <code>&lt;variable&gt;</code> is a name of an indexed variable;<BR> 
+  <code>&lt;node&gt;</code>  a name of an indexed node;            <BR> 
+  <code>/range/</code> is a range of indexes within the range defined
+          for the node or variable.<P>
+<B>ASSI can be used in any type of  node.</B><P>
+    Examples:
+<OL><LI>  Let Alpha be an array of CHAR of one index. The instruction:
+<P>
+  <PRE>  ASSI Alpha[2,4] := ('a', 'r', 's');</PRE>
+    assigns the values 'a' to Alpha[2], 'r' to Alpha[3], 's' to
+  Alpha[4].  <BR> 
+If r was declared r: ARRAY[1..3, 2..4, 1..2] OF INTEGER then
+     the instruction:
+ <PRE>   ASSI r[1..2, 2..4, 1..2] := ( ( (3, 3), (5, 6), (8, 9) ),
+                                ( (6, 7), (0, 1), (9, 2) ) )</PRE> 
+   assigns the values:
+ <PRE>   r[1, 2, 1] = 3;   r[1, 2, 2] = 3;
+   r[1, 3, 1] = 5;   r[1, 3, 2] = 6;
+   r[1, 4, 1] = 8;   r[1, 4, 2] = 9;
+
+   r[2, 2, 1] = 6;   r[2, 2, 2] = 7;
+   r[2, 3, 1] = 0;   r[2, 3, 2] = 1;
+   r[2, 4, 1] = 9;   r[2, 4, 2] = 2;</PRE>
+   the instruction does not assign values to the elements:
+ <PRE>   r[3, 2, 1]  r[3, 2, 2]  r[3, 3, 1]  r[3, 3, 2]  r[3, 4, 1]  r[3, 4, 2]</PRE><LI>   The following instruction assigns the paths of 3 clients in
+   a supermarket: 
+ <PRE>   ASSI Paths[1..3, 1..5] :=
+                   {Stage 1  Stage 2    Stage 3       Stage 4     Stage 5}
+   ( ( { Client 1} 'Entry', 'Fruits',  'Bread',      'Beverage', 'Exit'),
+     ( { Client 2} 'Entry', 'Bread' ,  'Canned_Food, 'Exit',     '    '),
+     ( { Client 3} 'Entry', 'Pastry',  'Bread,       'Fruits',   'Exit') );</PRE>
+    The value assigned to Path[2, 3] is 'Canned_Food'
+    as the third stage of the second client. Texts between {}
+    are comments to explain the data. 
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

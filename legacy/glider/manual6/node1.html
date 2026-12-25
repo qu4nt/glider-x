@@ -1,0 +1,219 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>INSTRUCTIONS</TITLE>
+<META NAME="description" CONTENT="INSTRUCTIONS">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html43" HREF="node2.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html41" HREF="index.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html35" HREF="index.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html44" HREF="node2.html">ASSEMBLE assembles messages in </A>
+<B>Up:</B> <A NAME="tex2html42" HREF="index.html">No Title</A>
+<B> Previous:</B> <A NAME="tex2html36" HREF="index.html">No Title</A>
+<BR> <P>
+<H1><A NAME="SECTION00100000000000000000">INSTRUCTIONS</A></H1>
+<P>
+ GLIDER instructions are structured instructions characterized by a
+ name, a list of  parameters, that may be variable in length, and in
+ many cases an associated simple or structured instruction.
+ This last may contain  certain GLIDER instructions and procedures.
+ In this sense they are like structured instructions of
+ general purpose languages. GLIDER
+ instructions execute complex procedures and are translated into many
+ basic instructions and procedure calls. They are used to create and
+ copy messages, to manage the movements of messages, to examine and change
+ the entry and internal lists of the nodes, to write or read  files, to
+ make graphics, etc.
+ <P>
+ In this chapter, the following conventions and definitions are used:
+<P>
+ <UL><LI> names of the elements of the language are put within <code>&lt; &gt;</code>.
+  Example:  <code>&lt;variable&gt;</code> means the name of a variable.<LI> elements that can be omitted are within  / /.<LI>  if an element of the language is between <code>|</code>   it means
+  that there are other alternatives for the element. The other
+  alternatives are also between  <code>|</code>  and only one of them
+  must be used.
+  Example: <BR> 
+  <code> | LAST | FIRST |</code> <BR> 
+   in a syntactical description, means that one of the two:
+   the word LAST, or the word FIRST, must appear.<LI> <code>&lt;integer value&gt;</code>  is an integer variable taking only positive
+ values or a positive integer. <BR> 
+ Examples:  3, 334, J   ( J was defined as INTEGER, LONGINT,
+ WORD or BYTE and must have a positive value).<LI> <code>&lt;node&gt;</code> means the name of a node. If the node is multiple
+the name must include the index within [ ].  <BR> 
+ Examples: Machine, Carrier[3], Take  are examples of node names.They must
+ have been declared as nodes in the program (see chapters 4 and 5).
+ The node Carrier must have been declared as a multiple node.<LI> <code>&lt;list of &lt;elements&gt; &gt;</code>  means a list of the items
+indicated by  elements separated by commas. <BR> 
+ Examples: <BR> 
+  <code>&lt;list of &lt;integer values&gt; &gt;</code>
+ may be a list as:  J, 3 ,350, h.       <BR> 
+ <code>&lt;list of  &lt;nodes&gt; &gt;</code> may be:  Machine, Carrier[j],  Inspect.
+ where Machine, Carrier and Inspect  were defined as nodes
+ elsewhere. Carrier was defined as a multiple node.<LI> the lists of messages are denoted in the program  by : <BR> 
+     <code> | EL | IL|_&lt;node&gt; / (&lt;name of  predecessor node&gt;)/</code>  <BR> 
+ The node name of a multiple node must include the index
+ between [ ].<BR> 
+ If the node is of D type and has
+ many predecessors and, for that
+ reason, it  has many EL, the name of the node must include the
+ name of the predecessor node. <BR> 
+ Example: EL_Machine,  IL_Carrier[2], EL_Take(Queue3)  are examples of list names.<BR> 
+ The first one is the entry list of the node Machine. The second
+ one is the internal list of  the node Carrier.
+ EL_Take(Queue3) is the EL of the node Take, that has many ELs.
+ It indicates the name of the EL for the messages that come from
+ the node Queue3.<LI> <code>&lt;list&gt;</code>  in the syntactical description
+represents the name of
+ an IL (internal list)  or  EL (entry list) of  messages of a node.<LI> <code>&lt;associated instruction&gt;</code> is a
+<code>&lt;Pascal instruction&gt;</code> simple
+or structured, that is included as part of a GLIDER instruction. The
+associated  instruction may include GLIDER functions and procedures and
+the GLIDER  instructions that are allowed in each case. It may also be a
+unique GLIDER instruction or a list of GLIDER instructions and procedures
+between the separators <B>BEGIN ... END</B>.<BR> 
+ Example:
+<PRE>                      SCAN(EL_Machine) BEGIN j := UNIF(1, 4);
+                      IF a &lt; 5 THEN SENDTO(Carrier[j])
+                      END;</PRE>
+<P>
+ SCAN is a GLIDER instruction (see 6.21) used to scan a list of messages
+ (in this case the EL of the node Machine). The associated
+ instruction between BEGIN ... END is executed for each scanned message. The
+ variable j of the message is set to the value given by the random
+ GLIDER function UNIF. If the value of a is less than 5 the
+ message is taken out of the EL and sent to the EL of the node
+  <code>Carrier[j]</code>.  Here, the associate instruction is a Pascal compound
+ instruction (between BEGIN ... END) which contains an assignative
+ instruction and an IF instruction containing a GLIDER instruction
+ SENDTO.<LI> <code>&lt;field&gt;</code> is the name of a simple or indexed variable that
+was declared as a field of a message.<LI> <code>&lt;PASCAL instruction&gt;</code> is a PASCAL instruction structured
+ or simple.<LI> <code>&lt;simple PASCAL instruction&gt;</code> is an assignative instruction:<BR> 
+ <code>&lt;variable&gt; := &lt;expression&gt;</code>; or a call to a procedure or a input
+ or output instruction or a GOTO instruction.<LI> <code>&lt;structured PASCAL instruction&gt;</code> is a PASCAL instruction of
+ the type IF, CASE, WHILE, FOR, REPEAT or a compound instruction (set
+ of instructions delimited by <B>BEGIN ... END</B> ).
+ Where a simple PASCAL instruction is allowable, it is possible also to put
+ a GLIDER instruction or a GLIDER procedure.
+<BR> Example:
+<PRE>  WHILE &lt;logical expression&gt; DO
+   BEGIN
+    &lt;GLIDER instruction&gt;;
+    IF &lt;logical expression&gt; THEN &lt;GLIDER instruction&gt;
+                            ELSE &lt;GLIDER procedure&gt;;
+   END;</PRE>
+<P>
+ There are restrictions, that depend on the type of node and of
+ the GLIDER instruction, in which the GLIDER instruction
+ or procedure is used. <BR> 
+ Example: In the associated instruction of a GLIDER instruction
+ SCAN it is not allowed to use another SCAN instruction.
+ Within an associated instruction, GLIDER instructions with associated
+ instructions are, in general, forbidden, except in the case of
+ the associated instruction of a RELEASE and STATE instructions.<LI>  <code>&lt;nest of constants&gt;</code> is a set of simple INTEGER, REAL,
+         CHAR or STRING constants in a nest as it is used
+         in PASCAL to give values to indexed constants:
+         The whole set is included within ( );  
+         its elements are constants or successions
+         corresponding to the successive values of the first
+         index. Each succession is included within ( ). Each
+         ( ) is formed by constants or successions corresponding
+         to the successive values of the second index, etc. 
+         Successions and values are separated by commas.<BR> 
+         Example: the array M of 3 indexes of dimension
+         2x3x3 formed by the two matrices of 3x3: 
+         <PRE>            4  5  0      1  0  1
+            7  6  2      3  3  8
+            1  4  3      9  6  9</PRE>
+         in which the first index, that indicates the matrix, the
+         second the line and the third the column, is represented by:
+         <PRE>  (((4, 5, 0), (7, 6, 2), (1, 4, 3) ) , ( (1, 0, 1), (3, 3, 8), (9, 6, 9)))</PRE>
+         The element M[2, 2, 3] has the value 8.<LI> <PRE> &lt;assignative instruction&gt;, &lt;expression&gt;, &lt;real expression&gt;,
+ &lt;integer expression&gt;, &lt;logical expression&gt;, &lt;real variable&gt;,
+ &lt;integer variable&gt;, &lt;boolean variable&gt;, &lt;character variable&gt;</PRE>
+      are defined as in PASCAL.<LI> GLIDER functions may be used in the same way as PASCAL
+ functions.                      
+<P>
+ Some of the instructions and procedures (see Chapters 6 and 7) may be used
+ in any node. They are called common instructions and procedures.
+ They are:
+ <P>
+  <B>ACT, BEGINSCAN, BLOCK, ASSI, CLRSTAT, DEACT,
+  DEBLOCK, DBUPDATE, DOEVENT, DONODE,
+  ENDSIMUL, EXTFEL, EXTR, FILE, FREE, GRAPH, INTI, IT, LOAD, MENU, NT,
+  OUTG, PAUSE, PUTFEL, REL, REPORT, SCAN, SORT, STAT,STOPSCAN,
+  TAB, TITLE, TRACE, TRANS, TSIM, UNLOAD, UNTRACE, UPDATE, USE</B>. 
+<P>
+BEGINSCAN and STOPSCAN are included here, because they can be used in any nodes as
+part of the associate instruction of SCAN.
+<P><LI> <code>&lt;structured GLIDER instructions&gt;</code> are the following
+  (a brief comment about the function is indicated) : <BR>
+<P>
+ <OL><LI>  ASSEMBLE assembles various messages in a representative message.<LI>  ASSI assigns values to arrays and multiple nodes.<LI>  COPY makes copies of a message.<LI>  CREATE creates a message.<LI>  DBUPDATE updates a DBASE table.<LI>  DEASSEMBLE disassembles messages put together by an ASSEMBLE.<LI>  DOEVENT makes the associated instruction executed only one
+             time each event.<LI>  DONODE makes the associated instruction executed only one
+             time and only if the event starts in the node.<LI>  EXTR extracts a message from a list.<LI>  FILE writes values in a file.<LI>  GRAPH draws graphics during a run.<LI>  INTI allows interactive changes of data values.<LI>  IT schedules a new activation of the node after an
+             Interval Time ahead the actual time.<LI>  LOAD imports the content of a DBASE IV table to an array.<LI>  NT schedules a new activation of the node at a
+             future time.<LI>  OUTG writes variable and array values with titles.<LI>  PREEMPTION allows a message displace another message from
+             the IL of a R type node and to put itself in that IL.<LI>  REL makes a message to go out of the IL of a R type node.<LI>  RELEASE manages the message released in a R type node.<LI>  REPORT allows to write an output report in a file.<LI>  SCAN examines a list of messages allowing changes and
+             extractions.<LI>  SELECT selects messages from the different EL of a D type
+             node.<LI>  SENDTO sends messages in process to lists.<LI>  STATE allows to change status variables and control
+             activations of a G type node.<LI>  STAY indicates the time of staying of a message in the IL
+             of a R type node and gives that value to a variable STAY.<LI>  SYNCHRONIZE retains a certain number of messages in the EL
+             to release them together at the same time.<LI> TSIM sets the duration of the simulation run and gives
+            that value to a variable TSIM.<LI> TITLE allows to put titles to the experiments.<LI> UNLOAD releases the memory of an array used to import a
+            DBASE IV table.<LI> USE allows to define the quantity of resource to be used by
+         a message in a R type node and puts this value in a
+         variable USE.
+</OL></UL>
+ In the following the syntax and function of each one of these
+ instructions are described. A sign ; is put after each
+ instruction. This separator may be omitted before an END or
+ ELSE separator.
+<P>
+<BR> <HR>
+<UL> 
+<LI> <A NAME="tex2html45" HREF="node2.html#SECTION00110000000000000000">ASSEMBLE assembles messages in a representative message</A>
+<LI> <A NAME="tex2html46" HREF="node3.html#SECTION00120000000000000000">ASSI assigns values to arrays and multiple nodes</A>
+<LI> <A NAME="tex2html47" HREF="node4.html#SECTION00130000000000000000">COPYMESS makes copies of a message</A>
+<LI> <A NAME="tex2html48" HREF="node5.html#SECTION00140000000000000000">CREATE creates a message</A>
+<LI> <A NAME="tex2html49" HREF="node6.html#SECTION00150000000000000000">DBUPDATE updates a DBASE IV table</A>
+<LI> <A NAME="tex2html50" HREF="node7.html#SECTION00160000000000000000">DEASSEMBLE disassembles assembled messages</A>
+<LI> <A NAME="tex2html51" HREF="node8.html#SECTION00170000000000000000">DOEVENT permits instruction execution only once in the event</A>
+<LI> <A NAME="tex2html52" HREF="node9.html#SECTION00180000000000000000">DONODE prevents instruction execution during network scanning</A>
+<LI> <A NAME="tex2html53" HREF="node10.html#SECTION00190000000000000000">EXTR extracts a message from a list</A>
+<LI> <A NAME="tex2html54" HREF="node11.html#SECTION001100000000000000000">FILE writes values in a text file</A>
+<LI> <A NAME="tex2html55" HREF="node12.html#SECTION001110000000000000000">GRAPH draws graphics during a run</A>
+<LI> <A NAME="tex2html56" HREF="node13.html#SECTION001120000000000000000">INTI allows interactive change of data</A>
+<LI> <A NAME="tex2html57" HREF="node14.html#SECTION001130000000000000000">IT schedules next activation of the node</A>
+<LI> <A NAME="tex2html58" HREF="node15.html#SECTION001140000000000000000">LOAD imports a DBASE IV table to an array</A>
+<LI> <A NAME="tex2html59" HREF="node16.html#SECTION001150000000000000000">NT schedules a new activation of the node to a future time</A>
+<LI> <A NAME="tex2html60" HREF="node17.html#SECTION001160000000000000000">OUTG writes variable and array values with titles</A>
+<LI> <A NAME="tex2html61" HREF="node18.html#SECTION001170000000000000000">PREEMPTION allows a message to preempt another that is using the
+ resource</A>
+<LI> <A NAME="tex2html62" HREF="node19.html#SECTION001180000000000000000">REL takes a message out of the IL of an R type node</A>
+<LI> <A NAME="tex2html63" HREF="node20.html#SECTION001190000000000000000">RELEASE manages the message released in a R type node</A>
+<LI> <A NAME="tex2html64" HREF="node21.html#SECTION001200000000000000000">REPORT allows to write an output report in files</A>
+<LI> <A NAME="tex2html65" HREF="node22.html#SECTION001210000000000000000">SCAN scans and processes a list of messages</A>
+<LI> <A NAME="tex2html66" HREF="node23.html#SECTION001220000000000000000">SELECT selects messages from ELs of a D type node</A>
+<LI> <A NAME="tex2html67" HREF="node24.html#SECTION001230000000000000000">SENDTO sends messages in process to lists</A>
+<LI> <A NAME="tex2html68" HREF="node25.html#SECTION001240000000000000000">STATE controls activations and state of G type node</A>
+<LI> <A NAME="tex2html69" HREF="node26.html#SECTION001250000000000000000">STAY schedules exit time from a R type node</A>
+<LI> <A NAME="tex2html70" HREF="node27.html#SECTION001260000000000000000">SYNCHRONIZE retains messages in the EL to release them together</A>
+<LI> <A NAME="tex2html71" HREF="node28.html#SECTION001270000000000000000">TITLE puts title to an experiment</A>
+<LI> <A NAME="tex2html72" HREF="node29.html#SECTION001280000000000000000">TSIM sets duration to the simulation run</A>
+<LI> <A NAME="tex2html73" HREF="node30.html#SECTION001290000000000000000">UNLOAD releases memory used to import DBASE IV table</A>
+<LI> <A NAME="tex2html74" HREF="node31.html#SECTION001300000000000000000">USE defines the quantity of resource to be used</A>
+</UL>
+<HR><A NAME="tex2html43" HREF="node2.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html41" HREF="index.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html35" HREF="index.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html44" HREF="node2.html">ASSEMBLE assembles messages in </A>
+<B>Up:</B> <A NAME="tex2html42" HREF="index.html">No Title</A>
+<B> Previous:</B> <A NAME="tex2html36" HREF="index.html">No Title</A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

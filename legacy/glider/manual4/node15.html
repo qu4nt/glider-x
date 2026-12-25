@@ -1,0 +1,45 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Examples</TITLE>
+<META NAME="description" CONTENT="Examples">
+<META NAME="keywords" CONTENT="manual4">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual4.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html287" HREF="node16.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html285" HREF="node9.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html281" HREF="node14.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html288" HREF="node16.html">G (Gate) type nodes</A>
+<B>Up:</B> <A NAME="tex2html286" HREF="node9.html">L (Line) type nodes</A>
+<B> Previous:</B> <A NAME="tex2html282" HREF="node14.html">Indexes</A>
+<BR> <P>
+<H2><A NAME="SECTION00126000000000000000">Examples</A></H2>
+<P>
+<OL><LI> <code>  L ::</code>
+<P>
+    The incoming messages are stored into the EL_L. When the node is
+   activated they pass to the IL_L in the same order (FIFO discipline)<LI>   <PRE>    Queues (L) [1..5] Gate[INO], Out::
+     IF LL(EL_Gate[INO]) &gt;= 4 THEN SENDTO(Out) ELSE FIFO;</PRE>
+<P>
+    The messages in the ELs are sent to the corresponding ILs
+    (which are the ELs of the <code>Gate</code> node). When one of this lists
+    has 4 messages or more, the messages are sent to Out.<LI>   <PRE>   OrdQueue (L) E ::  IF LL(IL_OrdQueue) &gt; 15
+                       THEN SENDTO(E)
+                       ELSE IF Priority &lt; 4 THEN FIFO
+                                            ELSE ORDER(Priority, D);</PRE>
+<P>
+   If the queue is greater than 15 the message is sent to <code>E</code>.
+   Otherwise, if the field Priority is 4 or more it is ordered by
+   descending Priority, otherwise by increasing time of arrival.<LI>  <PRE>   QFiles (L) :: P := A / Length_a + C; ORDER(P, A);</PRE>
+   The messages are ordered by the ascending values (A) of the variable <code>P</code>
+   computed from the field <code>Length_a</code> and the parameters <code>A</code>
+    and <code>C</code>.
+</OL><BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:31:11 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

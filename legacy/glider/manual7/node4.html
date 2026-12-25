@@ -1,0 +1,52 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>BLOCK blocks future events of release at a type R node</TITLE>
+<META NAME="description" CONTENT="BLOCK blocks future events of release at a type R node">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html95" HREF="node5.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html93" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html87" HREF="node3.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html96" HREF="node5.html">CLRSTAT re-starts the gathering </A>
+<B>Up:</B> <A NAME="tex2html94" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html88" HREF="node3.html">BEGINSCAN repeats the scanning </A>
+<BR> <P>
+<H1><A NAME="SECTION00130000000000000000">BLOCK blocks future events of release at a type R node</A></H1>
+<P>
+ Syntax:
+ <PRE> BLOCK(&lt;node name&gt;);</PRE>
+ It stops the creation of events in the node. Those events that
+ would activate the node and are already
+ in the FEL are put in <B>suspended state</B> (their SU parameters are
+ set TRUE) so that they are not executed although their execution time
+ are less than TIME. If the node to block is already
+ blocked nothing is done.
+ When the event state is changed again to <B>active state</B>
+ (see DEBLOCK, 7.6) the delayed events are executed at the actual time. <P>
+  <B>This procedure can be used in nodes of any type</B>.<P>
+ Example:
+  <PRE>  Arrivals (I) :: IT := Farr(TIME);
+                        IF LL(EL_Entrance) &gt; 8 THEN BLOCK(Arrivals);
+
+  Entrance :: RELEASE BEGIN SENDTO(Parking)
+                          LL(EL_Reception) &lt; 5 THEN DEBLOCK(Arrivals);
+                      END;
+              STAY := TicketTime;</PRE> 
+ Messages (cars) are generated at irregular times given by the
+ function <code>Farr(TIME)</code>. When a queue of 9 is formed at the parking
+ <code>Entrance</code> the generation is
+ stopped (the scheduled next arrival is suspended) until the queue is
+ less than 5.
+ See DEBLOCK procedure (7.6) for another example.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

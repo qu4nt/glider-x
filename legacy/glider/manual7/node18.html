@@ -1,0 +1,46 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>PUTFEL adds an event to the Future Event List</TITLE>
+<META NAME="description" CONTENT="PUTFEL adds an event to the Future Event List">
+<META NAME="keywords" CONTENT="manual7">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual7.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html235" HREF="node19.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="http://www-rohan.sdsu.edu/graphics/latex2html/next_motif.gif"></A> <A NAME="tex2html233" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="http://www-rohan.sdsu.edu/graphics/latex2html/up_motif.gif"></A> <A NAME="tex2html227" HREF="node17.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="http://www-rohan.sdsu.edu/graphics/latex2html/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html236" HREF="node19.html">RETARD produces a delayed </A>
+<B>Up:</B> <A NAME="tex2html234" HREF="node1.html">PROCEDURES</A>
+<B> Previous:</B> <A NAME="tex2html228" HREF="node17.html">PAUSE stops the execution</A>
+<BR> <P>
+<H1><A NAME="SECTION001170000000000000000">PUTFEL adds an event to the Future Event List</A></H1>
+<P>
+ Syntax:
+ <PRE>    PUTFEL(|A | B|, &lt;node name&gt;, &lt;time&gt;, &lt;index&gt;, &lt;parameter&gt;);</PRE>
+ It is used to put an event in the FEL.
+ The parameters of the instruction are the elements (fields) of the
+ event to be aggregated.
+ <UL><LI> <code>&lt;node name&gt;</code> is the name of the node which the event
+                        points to.<LI> <code>&lt;time&gt;</code> is a real expression whose value is
+                        the time of the event<LI> <code>&lt;index&gt;</code>   is the index of the node. It must be
+                        an integer value.<LI> <code>&lt;parameter&gt;</code>  is the event parameter, an integer
+                        value from 0 to 255.
+ </UL>
+<P>
+ The element is aggregated to the FEL keeping the ascending order of
+ time. If there is one with exactly the same value
+  put in <code>&lt;time&gt;</code> it is
+  put After (A) or Before (B) of it according to the first parameter.
+ See EXTFEL procedure (section 7.8).
+<P>
+ <B>This procedure can be used in nodes of any type</B>.
+<P>
+ <BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:37:52 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

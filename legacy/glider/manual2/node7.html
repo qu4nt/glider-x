@@ -1,0 +1,48 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Procedural types</TITLE>
+<META NAME="description" CONTENT="Procedural types">
+<META NAME="keywords" CONTENT="manual2">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual2.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html108" HREF="node8.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html106" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html102" HREF="node6.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html109" HREF="node8.html">CONST </A>
+<B>Up:</B> <A NAME="tex2html107" HREF="node2.html">TYPE </A>
+<B> Previous:</B> <A NAME="tex2html103" HREF="node6.html">String types</A>
+<BR> <P>
+<H2><A NAME="SECTION00115000000000000000">Procedural types</A></H2>
+<P>
+    <code>PROCEDURE</code> or <code>FUNCTION</code> types are declared by writing 
+          the <B>prototype</B>
+          or heading pattern for a class of procedures or functions, i.e.,
+          the set of procedures or function that have the same pattern for 
+          parameter
+          list declaration and that return the same type of value in the case
+          of functions. The variables declared of these
+       type can take as values names of procedures or function that conform
+          with the prototype, i.e., that belong to the specified class.
+          The syntax is:
+<P>
+   <code>&lt;type identifier &gt;= PROCEDURE(&lt;parameter list&gt;)</code>  or
+<P>
+    <code>&lt;type identifier &gt;= FUNCTION(&lt;parameter list&gt;) : &lt;returned type&gt;</code>  
+<P>
+          Example:
+  <PRE>    TYPE TyProcess = PROCEDURE(Material, Machine: INTEGER);
+    VAR Pro1, Pro2: TyProcess;</PRE>
+    The variables <code>Pro1, Pro2,</code> can take the name of any procedure
+          with any name conforming with the declared prototype. See 2.9 for
+          declarations of procedures and functions in GLIDER.
+<P>
+<BR> <HR>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 11:09:25 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

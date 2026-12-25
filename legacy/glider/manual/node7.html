@@ -1,0 +1,55 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Nodes with indexes</TITLE>
+<META NAME="description" CONTENT="Nodes with indexes">
+<META NAME="keywords" CONTENT="manual">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html124" HREF="node8.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html122" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html116" HREF="node6.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html126" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html125" HREF="node8.html">Example 1: Simple Serving </A>
+<B>Up:</B> <A NAME="tex2html123" HREF="node2.html">INTRODUCTION</A>
+<B> Previous:</B> <A NAME="tex2html117" HREF="node6.html">Types of nodes</A>
+<BR> <P>
+<H1><A NAME="SECTION00230000000000000000">Nodes with indexes</A></H1>
+<P>
+   The nodes (Except those of C or D type) can have a subscript or
+   index that can take values 1, 2, ..., until a maximum value that
+   must be declared by the user in the node heading.
+   Indexed nodes are equivalent to a
+   set of nodes of the same type equal to the declared maximum.
+   These nodes share a common code. They are used to represent sets of
+   similar subsystems. <P>
+   When activated during the scan of the network, they are activated
+   sequentially. When activated by an event that refers to
+   I and A type nodes, only the node with the index of the event
+   is activated.
+   An index variable INO takes the value of the
+   index of the currently executed node.
+   The user has access to that index in order to
+   be able to control differences when processing the common code.
+   The multiplicity or dimension of the node is declared as arrays in
+   PASCAL, i.e., in the form [1..N].
+<P>
+   Example:
+<P>
+<PRE>    Window (R) [1..5] Exit1, Exit2 ::  &lt;code&gt;</PRE>
+   This line declares that the node named Window is of R type, its
+   successor nodes are Exit1 and Exit2. It consists in 5 nodes that share
+   the <code>&lt;code&gt;</code>. <P>
+   The nodes without index are called <B>simple</B>, those with
+   index are called <B>multiple nodes</B>. The number of nodes of
+   a multiple node is called its <B>dimension</B> or <B>multiplicity</B>.<P>
+   The nodes of a multiple R type node can be of different capacity.
+<P>
+   <BR> <HR>
+<P><ADDRESS>
+<I>Marta Sananes-Domingo <BR>
+Fri Mar 17 10:05:26 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

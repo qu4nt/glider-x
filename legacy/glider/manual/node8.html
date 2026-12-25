@@ -1,0 +1,136 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>Example 1: Simple Serving System</TITLE>
+<META NAME="description" CONTENT="Example 1: Simple Serving System">
+<META NAME="keywords" CONTENT="manual">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html135" HREF="node9.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html133" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html127" HREF="node7.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html137" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html136" HREF="node9.html">Description of the process</A>
+<B>Up:</B> <A NAME="tex2html134" HREF="node2.html">INTRODUCTION</A>
+<B> Previous:</B> <A NAME="tex2html128" HREF="node7.html">Nodes with indexes</A>
+<BR> <P>
+<H1><A NAME="SECTION00240000000000000000">Example 1: Simple Serving System</A></H1>
+<P>
+   The problem is to compute the queues and waiting times of people
+   that are to be served one by one in a window. They enter the system
+   at random and the serving times are also random. After being served
+   they left the system.
+   The GLIDER program may be as follows:
+<P>
+<PRE>   Simulation of a simple serving system. 
+
+   Patrons enter the system to be served at a window.
+   The times between arrivals are taken at random from an exponential
+   distribution with mean Tba. The patrons are served or form a queue
+   in front of the window. The serving time is taken from a gaussian
+   distribution with mean: MeanWait and standard deviation: StaDev.
+   Once they are served they go to Exit to leave the system.
+   The simulation is to go until time 1000. Statistics of nodes are
+   required. For clarity reserved words are written in uppercase letters.
+
+   NETWORK
+     Entry (I) Window :: IT := EXPO(Tba);
+     Window (R) Exit  :: STAY := GAUSS(MeanWait, StaDev);
+     Exit ::
+
+   INIT TSIM := 1000; ACT(Entry, 0); Tba := 4; MeanWait := 3.8;
+            StaDev := 0.8;
+   DECL VAR Tba, MeanWait, StaDev: REAL;
+              STATISTICS Entry, Window, Exit;
+   END.</PRE>
+  The program has four sections divided by three separators: <P>
+  NETWORK, INIT and DECL.
+<P>
+<UL><LI>  The initial section is a text that can be used to put the
+        title of the program, author, date, etc. An explanation
+        may be included that can be extended to a full documentation.
+        The only restriction is that no line of the text can start with
+        the word NETWORK because this is the separator to the next
+        section.<LI> NETWORK section must start with this word as the first in the
+        first line of the section (comments between parenthesis <code>{ }</code>
+        or <code>(* *)</code> may however be included at any place in which a
+        blank is allowed).
+        This section contains the nodes of the program. The <B>name</B>
+        of each node must be at the beginning of the line (except blanks
+        and comments). The heading of a node also
+        includes the <B>type</B> of the node (a letter between <code>()</code> )
+        and the <B>successors</B> nodes. The characters :: terminate the
+        heading, after them the code may follows. The code is written
+        in free format from column 1 to 75. The word INIT at the beginning
+        of a line indicates the end of the NETWORK section.
+        See Chapters 4 and 5 for more details.
+        The <B>structured instructions</B> of GLIDER (like
+        <code>STAY := &lt;expression)</code>
+        are described in Chapter 6, the <B>procedures</B> (like <code>ACT</code>)
+        in Chapter 7, the <B>functions</B> (like <code>EXPO</code> or
+        <code>GAUSS</code>), in Chapter 8.
+        For each user programmed node, the compiler will generate a
+        <B>procedure</B> that contains the user code
+        and system provided code
+        to perform the other operations of the node implied by its type.
+        This procedure is executed when the node is activated.<LI>
+        INIT section contains instructions to give initial values
+        to the variables and parameters for the simulation run.
+        It may contain the specification of the total simulation time
+        by assignation of the value to the
+        system variable TSIM. There are other ways to finish the
+        simulation.<P>
+        This section must contain at least an ACT procedure
+        to activate one node of the network to start
+        the simulation. In the example
+        the node <code>Entry</code>, indicated in the first argument, will be
+        activated at a time equal to the time of the initialization
+        (that is 0 by default) plus the value of the
+        second argument (also 0 in this example). Thus, it is activated
+        at the beginning of the simulation.<P>
+        Values are assigned to the parameters <code>Tba</code>, <code>MeanWait</code>
+        and <code>StaDev</code>.
+        Complete algorithms may be included in this section.
+        In this section may also be assigned: capacities to R nodes,
+        values to user defined functions, frequency table parameters
+        and database tables. See Chapter 3 for details.<LI> DECL section contains the declaration of some elements
+        of the program introduced by the user. These names
+        must be different of the reserved or system words (see Chapter 9).<P>
+        The subsection VAR contains the declarations of the variables.
+        The subsection STATISTICS may contain node names and
+        variable names from which statistics are wanted. In this
+        case only node statistics are requested.<P>
+        Other declarations of data corresponding to the base language
+        may be done here (types, constants, records, arrays, sets, files).
+        The procedures and functions declared and programmed by the
+        user must be also included in this section.<P>
+        Function defined by pairs of values (a special feature of the
+        GLIDER language), the data base tables, frequency tables
+        and the structure of the messages must be also declared here.
+        See Chapter 2 for details.
+</UL>
+<P>
+   <B>Lexicographic remark:</B>
+   <UL><LI> The text of the model must be written on columns 1 to 75.<LI> The translator is case insensitive in the DOS version.
+   Window may be written WINDOW.<LI> Comments may be included within parenthesis <code>{ }</code> or
+   <code>(* *)</code><LI> The names of nodes in the node heading, as Entry and
+   sections as NETWORK, must be the
+   first names in its lines, but can be preceded by comments, otherwise
+   the format is free.
+   </UL><BR> <HR>
+<UL> 
+<LI> <A NAME="tex2html138" HREF="node9.html#SECTION00241000000000000000">Description of the process</A>
+<LI> <A NAME="tex2html139" HREF="node10.html#SECTION00242000000000000000">Trace of the operations</A>
+<LI> <A NAME="tex2html140" HREF="node11.html#SECTION00243000000000000000">Standard Statistics</A>
+</UL>
+<HR><A NAME="tex2html135" HREF="node9.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="next_motif.gif"></A> <A NAME="tex2html133" HREF="node2.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="up_motif.gif"></A> <A NAME="tex2html127" HREF="node7.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="previous_motif.gif"></A> <A NAME="tex2html137" HREF="node1.html"><IMG WIDTH=65 HEIGHT=24 ALIGN=BOTTOM ALT="contents" SRC="contents_motif.gif"></A>  <BR>
+<B> Next:</B> <A NAME="tex2html136" HREF="node9.html">Description of the process</A>
+<B>Up:</B> <A NAME="tex2html134" HREF="node2.html">INTRODUCTION</A>
+<B> Previous:</B> <A NAME="tex2html128" HREF="node7.html">Nodes with indexes</A>
+<P><ADDRESS>
+<I>Marta Sananes-Domingo <BR>
+Fri Mar 17 10:05:26 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

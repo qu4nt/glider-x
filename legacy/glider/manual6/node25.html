@@ -1,0 +1,93 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<HTML>
+<HEAD>
+<TITLE>STATE controls activations and state of G type node</TITLE>
+<META NAME="description" CONTENT="STATE controls activations and state of G type node">
+<META NAME="keywords" CONTENT="manual6">
+<META NAME="resource-type" CONTENT="document">
+<META NAME="distribution" CONTENT="global">
+<LINK REL=STYLESHEET HREF="manual6.css">
+</HEAD>
+<BODY LANG="EN">
+ <A NAME="tex2html313" HREF="node26.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html311" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html305" HREF="node24.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html314" HREF="node26.html">STAY schedules exit time </A>
+<B>Up:</B> <A NAME="tex2html312" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html306" HREF="node24.html">SENDTO sends messages in </A>
+<BR> <P>
+<H1><A NAME="SECTION001240000000000000000">STATE controls activations and state of G type node</A></H1>
+<P>
+ Syntax:
+ <PRE>    STATE &lt;associated instruction&gt;;</PRE>
+ It is used to change the state in a type G node. The state is
+ specified by the user using variables of any type, and giving them
+ values by means of any code.<P>
+<B>It may be used only in type G nodes. If it is used must be
+ the first instruction in the code.</B><P>
+ The <code>&lt;associated instruction&gt;</code> is only executed if the event refers
+ to the node. No execution is made during the scanning of the network.<P>
+ The instruction is executed even if the EL of the node is empty.<P>
+ If the node is a multiple one, the instruction is activated and
+ the value of the index IEV of the event element is passed to the
+ variable INO. Thus, the programmer can control the execution for
+ the different nodes. <P>
+ The <code>&lt;associated instruction&gt;</code>  cannot have SENDTO instructions
+ but can use Pascal and common GLIDER instructions.<P>
+ Examples:
+<OL><LI>  <PRE>       Portal (G) :: STATE IF p = open 
+                                      THEN BEGIN p := closed; IT := 10 END
+                                      ELSE BEGIN p := open;   IT := 20 END;
+                           IF p = open THEN SENDTO(Castle) ELSE STOPSCAN;</PRE>
+  Messages (Knights) that arrived at <code>Portal</code> only pass
+ to <code>Castle</code> if the value of <code>p</code> is <code>open</code>.
+ Due to the STOPSCAN only one message of the EL
+ (the first one) is considered if <code>p</code> is <code>closed</code>.
+ The STATE instruction works in an independent way. The variable
+ <code>p</code> is put closed by 10 units of
+ time, and open by 20 units of time alternatively. To start this process
+ the node <code>Portal</code> must be firstly activated from other
+ part of the program.<P>
+ The part of the code outside the <code>&lt;associated instruction&gt;</code> of
+ the STATE (the second IF instruction) is executed each time the node
+  <code>Portal</code> is activated during the scanning of the network if
+  the EL is not empty.<LI> <PRE>       RandomSend (G) ::
+                        STATE BEGIN j := 1; u := UNIF(0, 1);
+                                WHILE tran[i,j] &lt; u DO i := i + 1; j := i;
+                                IT := perm[i]
+                                END;
+                        SENDTO(Destination[j]);</PRE>
+  <code>tran</code> is a matrix with accumulated values of a probability
+ distribution in each column. It can, for instance, be defined by:<BR> 
+  <PRE>        ASSI tran[1..3, 1..3] :=  (( 0.1, 0.4, 0.2),
+                                   ( 0.7, 0.9, 0.6),
+                                   ( 1.0, 1.0, 1.0));</PRE>
+ This corresponds to the transition probability matrix T: 
+<PRE>                                  0.1  0.4  0.2
+                           T =    0.6  0.5  0.4
+                                  0.3  0.1  0.4</PRE>
+  If it is j = 2, the probability of transition to 1 is 0.4, to 2 is
+ 0.5, to 3 is 0.1. See that:<BR> 
+ Tran[1, 2] := 0.4; Tran[2, 2] := 0.4 + 0.5; Tran[3, 2] := 0.4 + 0.5 + 0.1;
+ When a message in the EL of the node is processed and a initial value
+ was assigned to j
+ (that is the state of the <code>RandomSend</code> node), then a random
+ value between 0 and 1 is assigned to u. The WHILE cycle searches
+ from top to bottom in the column j, for the last row for which
+ <code>u &lt; Tran[i, j]</code>. So, the probability of a certain final value of
+ i is the value of <code>T[i,j]</code>. That i value is assigned to j.
+ The next change of state is made after a time given in the
+ <code>Perm</code> array.
+ Messages arriving during this time interval are sent to
+ <code>Destination[j]</code>. So, the destination varies according
+ to states that change at random with the transition probabilities
+ given by the matrix <code>T</code>.
+</OL><HR><A NAME="tex2html313" HREF="node26.html"><IMG WIDTH=37 HEIGHT=24 ALIGN=BOTTOM ALT="next" SRC="../manual/next_motif.gif"></A> <A NAME="tex2html311" HREF="node1.html"><IMG WIDTH=26 HEIGHT=24 ALIGN=BOTTOM ALT="up" SRC="../manual/up_motif.gif"></A> <A NAME="tex2html305" HREF="node24.html"><IMG WIDTH=63 HEIGHT=24 ALIGN=BOTTOM ALT="previous" SRC="../manual/previous_motif.gif"></A>   <BR>
+<B> Next:</B> <A NAME="tex2html314" HREF="node26.html">STAY schedules exit time </A>
+<B>Up:</B> <A NAME="tex2html312" HREF="node1.html">INSTRUCTIONS</A>
+<B> Previous:</B> <A NAME="tex2html306" HREF="node24.html">SENDTO sends messages in </A>
+<P><ADDRESS>
+<I>domingo c <BR>
+Mon Mar 20 17:36:19 PST 2000</I>
+</ADDRESS>
+</BODY>
+</HTML>

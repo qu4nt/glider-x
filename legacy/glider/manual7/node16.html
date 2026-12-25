@@ -1,0 +1,65 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="description" content="ORDER puts the message in the IL of a L node in a given order">
+   <meta name="keywords" content="manual7">
+   <meta name="resource-type" content="document">
+   <meta name="distribution" content="global">
+   <meta name="GENERATOR" content="Mozilla/4.7 [en] (Win95; I) [Netscape]">
+   <title>ORDER puts the message in the IL of a L node in a given order</title>
+<!--Converted with LaTeX2HTML 96.1 (Feb 5, 1996) by Nikos Drakos (nikos@cbl.leeds.ac.uk), CBLU, University of Leeds -->
+<link REL=STYLESHEET HREF="manual7.css">
+</head>
+<body LANG="EN">
+<a NAME="tex2html215" HREF="node17.html"></a><a href="node17.html" NAME="tex2html215"><img SRC="next_motif.gif" ALT="next" height=24 width=37></a><a NAME="tex2html213" HREF="node1.html"></a><a href="node1.html" NAME="tex2html213"><img SRC="up_motif.gif" ALT="up" height=24 width=26 align=BOTTOM></a><a NAME="tex2html207" HREF="node15.html"></a><a href="node15.html" NAME="tex2html207"><img SRC="previous_motif.gif" ALT="previous" height=24 width=63></a>
+<br><b>Next:<a NAME="tex2html216" HREF="node17.html"></a></b><a href="node17.html" NAME="tex2html216">PAUSE
+stops the execution</a><b>Up:<a NAME="tex2html214" HREF="node1.html"></a></b><a href="node1.html" NAME="tex2html214">PROCEDURES</a><b>Previous:<a NAME="tex2html208" HREF="node15.html"></a></b><a href="node15.html" NAME="tex2html208">NOTFREE
+inhibits the release</a>
+<h1>
+<a NAME="SECTION001150000000000000000"></a>ORDER puts the message in the
+IL of a L node in a given order</h1>
+Syntax:
+<pre>&nbsp;&nbsp;&nbsp; ORDER(&lt;real variable>, | A | D|);</pre>
+It is used to put the IL of a L type node in a certain order. Messages
+arriving to the EL are passed to the IL and put:
+<ul>
+<li>
+If the second argument is <b>A</b>, before the first in the IL that has
+greater the value of <tt>&lt;real variable></tt>.</li>
+
+<li>
+&nbsp;If the second argument is <b>D</b>, before the first with lower value
+of <tt>&lt;real variable></tt>.</li>
+
+<li>
+&nbsp;If none is found, the message is put at the end of the IL.</li>
+</ul>
+With the argument A an ascending order is obtained, with the D a descending
+order.
+<p>&nbsp;<b>It may be used only in L type nodes</b>.
+<p>Examples:
+<pre>&nbsp;&nbsp;&nbsp;&nbsp; OrdLine (L) :: if Prior >= 5 then order(Prior, D) else FIFO;</pre>
+Messages with the value in the field <tt>Prior >= 5</tt> are ordered in
+the IL by descending order of <tt>Prior</tt>. The others are put in the
+order of arrival at the end of the IL.
+<pre>&nbsp;&nbsp;&nbsp;&nbsp; LinBatch (L)&nbsp; :: ORDER(ProcTime, A);&nbsp; k := 10;
+&nbsp;&nbsp;&nbsp;&nbsp; OrdBatch (G) :: IF (LL(IL_LinBatch) >= k) and (F_Process > 0)
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; THEN BEGIN SENDTO(Process); k := k - 1 END;
+&nbsp;&nbsp;&nbsp;&nbsp; Process (R)&nbsp;&nbsp;&nbsp; :: STAY := ProcTime;
+&nbsp;&nbsp;&nbsp;&nbsp; INIT TSIM := 200; ACT(Arrival, 0); Process := 10;</pre>
+Messages (parts) that need different times to be processed at <tt>Process</tt>
+(field <tt>ProcTime</tt>) must be ordered in increasing order of the process
+time to optimize the processing. This is done by batches of 10. The node
+<tt>LinBatch</tt> produces this ordering. When the arriving messages make
+a queue of 10 and <tt>Process</tt> is idle, the queue is sent, in the attained
+order, to the node <tt>Process</tt>. See SORT procedure (section 7.19).
+<br>&nbsp;
+<p>
+<hr>
+<address>
+<i>domingo c</i></address>
+
+<br><i>Mon Mar 20 17:37:52 PST 2000</i>
+</body>
+</html>
