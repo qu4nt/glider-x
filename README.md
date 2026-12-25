@@ -39,6 +39,14 @@ legacy/            Historical GLIDER manuals, examples, and screenshots
 The historical GLIDER material lives under [`legacy/glider/`](legacy/glider/).
 See [`legacy/README.md`](legacy/README.md) for provenance and licensing details.
 
+## Roadmap
+
+Work is organised into milestones M0–M10 on the public
+[GLIDER-X Roadmap](https://github.com/orgs/qu4nt/projects/9) project board.
+Issues carry a priority label mirrored in the board's **Priority** field, and
+each issue belongs to a milestone. The milestone summary is in
+[`docs/roadmap.md`](docs/roadmap.md).
+
 ## Development
 
 [`uv`](https://docs.astral.sh/uv/) manages the environment, dependencies, and

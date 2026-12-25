@@ -21,3 +21,25 @@ application.
 
 The issue tracker contains the full breakdown. Milestone contents are refined
 with the maintainer as work approaches each milestone.
+
+## GLIDER-X Roadmap board
+
+Live status is available on the public
+[GLIDER-X Roadmap](https://github.com/orgs/qu4nt/projects/9) project board.
+
+- Every open issue is added to the board and assigned to its milestone.
+- Each issue carries one `priority:p0`, `priority:p1`, or `priority:p2` label,
+  mirrored in the board's **Priority** field (`P0`, `P1`, `P2`).
+- The default view shows all open work. Additional views filter for P0 work,
+  the current implementation milestones (M1–M3), and GLIDER-X Studio (M7).
+- When a new issue is opened, maintainers add it to the board, assign its
+  milestone, and set its Priority field to match the label.
+
+| Board view | Purpose |
+|---|---|
+| All open work | Complete open backlog in table form. |
+| Priority P0 — Now | Issues required for the first runnable examples and comparison core. |
+| M1 — Walking skeleton | Current first implementation milestone. |
+| M2 — Discrete network core | Discrete network primitives and first examples. |
+| M3 — Scenario comparison | Experiment engine, metrics, and scenario comparison. |
+| M7 — GLIDER-X Studio | Web platform work. |
