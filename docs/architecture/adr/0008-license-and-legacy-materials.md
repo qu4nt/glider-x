@@ -20,11 +20,14 @@ being used to train or improve machine-learning systems.
   license.
 - Historical manuals, examples, and screenshots are kept in
   `legacy/glider/` as an unmodified reference. They are not relicensed by the
-  GLIDER-X license.
-- The repository remains private until the maintainers confirm redistribution
-  permissions for the historical material or remove it from any public release.
+  GLIDER-X license and are excluded from all built packages and releases.
 - Attribution to the GLIDER group is retained in documentation and released
   material.
+- On 2026-12-25 the maintainer made the repository public. The historical
+  material is included as attributed reference only; redistribution permissions
+  are not separately recorded. If a rights holder requests removal or
+  adjustment, maintainers will address it promptly. The GLIDER-X code license
+  does not apply to the historical material.
 
 ## Consequences
 

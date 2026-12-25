@@ -13,6 +13,8 @@ In addition to the three BSD conditions, the license states:
 > language processing, or data mining.
 
 The historical GLIDER manuals, examples, and screenshots under `legacy/glider/`
-retain the authorship and status of the original material. They are included as
-historical reference and are not relicensed by the GLIDER-X license. See
+retain the authorship and status of the original material. They are included in
+this public repository as attributed historical reference, are excluded from
+built packages and releases, and are not relicensed by the GLIDER-X license.
+See
 [`legacy/README.md`](https://github.com/qu4nt/glider-x/blob/main/legacy/README.md).

@@ -1,5 +1,7 @@
 # GLIDER-X
 
+[![CI](https://github.com/qu4nt/glider-x/actions/workflows/ci.yml/badge.svg)](https://github.com/qu4nt/glider-x/actions/workflows/ci.yml)
+
 **Hybrid discrete–continuous simulation for Python.**
 
 GLIDER-X is a Python-native reimplementation of the modelling concepts introduced

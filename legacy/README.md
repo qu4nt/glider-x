@@ -31,10 +31,14 @@ corrections in this README, and put new documentation under `docs/`.
 ## Licensing and redistribution
 
 The historical manuals, examples, and images remain the work of their original
-authors. They are kept here for study and traceability during development of
-GLIDER-X and are **not** relicensed by the [GLIDER-X license](../LICENSE).
-Before this repository or any derivative collection is made public,
-redistribution permissions for these historical materials must be confirmed or
-the materials must be removed from the public repository. The GLIDER-X license
-applies to the new code, documentation, and other original material created for
+authors. They are included in this public repository as historical reference
+for the migration, with attribution to the GLIDER group, and are **not**
+relicensed by the [GLIDER-X license](../LICENSE). The GLIDER-X license applies
+to the new code, documentation, and other original material created for
 GLIDER-X.
+
+Redistribution permissions for the historical material are not separately
+recorded in this repository. If you are a rights holder and believe an item
+should not be included here, please open an issue or contact the maintainers so
+it can be addressed promptly. The material is excluded from all built packages
+and releases.
