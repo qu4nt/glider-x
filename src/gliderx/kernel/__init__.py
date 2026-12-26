@@ -70,6 +70,7 @@ from gliderx.kernel.observers import (
     Observation,
     Observer,
     ObserverHub,
+    ResourceCapacityEvent,
     ResourceEvent,
     ResourceEventKind,
 )
@@ -191,6 +192,7 @@ __all__ = [
     "ReactionStateError",
     "ReactionStepFn",
     "ReceiveHandler",
+    "ResourceCapacityEvent",
     "ResourceEvent",
     "ResourceEventKind",
     "ResourceNode",

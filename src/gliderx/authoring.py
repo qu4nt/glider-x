@@ -8,12 +8,14 @@ an immutable :class:`SimulationResult`.
 
 from __future__ import annotations
 
+import copy
 import math
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal, TypeVar, cast
+from typing import Literal, TypeVar, cast, overload
 
+from gliderx.arrays import Array
 from gliderx.distributions import Distribution, DistributionSource, coerce_distribution, sample
 from gliderx.errors import AuthoringError
 from gliderx.kernel import RandomStreams, SimulationResult
@@ -84,6 +86,19 @@ type DecisionSelection = Literal["round_robin", "fifo"]
 type InterarrivalSource = float | DistributionSource | Callable[[ModelContext], float]
 type PayloadSource = Mapping[str, object] | Message | Callable[[ModelContext], object]
 type ServiceSource = float | DistributionSource | Callable[[ModelContext, Message], object]
+type CapacitySource = float | Array | Sequence[float] | Mapping[int, float] | Callable[[int], float]
+
+
+def _clone_list_name(
+    current: str,
+    *,
+    prefix: str,
+    prototype_name: str,
+    clone_name: str,
+) -> str:
+    if current == f"{prefix}_{prototype_name}":
+        return f"{prefix}_{clone_name}"
+    return current
 
 
 def _identifier(value: object, *, label: str) -> str:
@@ -182,16 +197,70 @@ def _message_class(value: object, *, label: str) -> type[Message]:
 class Node:
     """Base class for authoring-level node definitions."""
 
-    __slots__ = ("_model", "_name")
+    __slots__ = ("_collection_name", "_index", "_model", "_name")
 
     def __init__(self, name: str) -> None:
         self._name = _identifier(name, label="Node name")
         self._model: Model | None = None
+        self._index: int | None = None
+        self._collection_name: str | None = None
 
     @property
     def name(self) -> str:
         """Node name, unique within its model."""
         return self._name
+
+    @property
+    def index(self) -> int | None:
+        """Collection index of this node instance, or ``None`` for singleton nodes."""
+        return self._index
+
+    @property
+    def collection(self) -> str | None:
+        """Name of the indexed node collection, or ``None`` for singleton nodes."""
+        return self._collection_name
+
+    @property
+    def is_indexed(self) -> bool:
+        """Whether this node is an instance of an indexed node collection."""
+        return self._index is not None
+
+    def _clone_for_collection(
+        self,
+        *,
+        name: str,
+        index: int,
+        position: int,
+        collection_name: str,
+        prototype_name: str,
+        collection_indexes: tuple[int, ...],
+    ) -> Node:
+        clone = copy.copy(self)
+        clone._name = name
+        clone._model = None
+        clone._index = index
+        clone._collection_name = collection_name
+        clone._configure_collection_clone(
+            name=name,
+            index=index,
+            position=position,
+            collection_name=collection_name,
+            prototype_name=prototype_name,
+            collection_indexes=collection_indexes,
+        )
+        return clone
+
+    def _configure_collection_clone(
+        self,
+        *,
+        name: str,
+        index: int,
+        position: int,
+        collection_name: str,
+        prototype_name: str,
+        collection_indexes: tuple[int, ...],
+    ) -> None:
+        del name, index, position, collection_name, prototype_name, collection_indexes
 
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
         raise AuthoringError(
@@ -447,6 +516,30 @@ class Line(Node):
             (self._internal_list_name, ListKind.INTERNAL),
         )
 
+    def _configure_collection_clone(
+        self,
+        *,
+        name: str,
+        index: int,
+        position: int,
+        collection_name: str,
+        prototype_name: str,
+        collection_indexes: tuple[int, ...],
+    ) -> None:
+        del index, position, collection_name, collection_indexes
+        self._entry_list_name = _clone_list_name(
+            self._entry_list_name,
+            prefix="EL",
+            prototype_name=prototype_name,
+            clone_name=name,
+        )
+        self._internal_list_name = _clone_list_name(
+            self._internal_list_name,
+            prefix="IL",
+            prototype_name=prototype_name,
+            clone_name=name,
+        )
+
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
         kernel_key: Callable[[KernelMessage], float | int] | None = None
         if self._priority_key is not None:
@@ -550,6 +643,24 @@ class Gate(Node):
 
     def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
         return ((self._entry_list_name, ListKind.ENTRY),)
+
+    def _configure_collection_clone(
+        self,
+        *,
+        name: str,
+        index: int,
+        position: int,
+        collection_name: str,
+        prototype_name: str,
+        collection_indexes: tuple[int, ...],
+    ) -> None:
+        del index, position, collection_name, collection_indexes
+        self._entry_list_name = _clone_list_name(
+            self._entry_list_name,
+            prefix="EL",
+            prototype_name=prototype_name,
+            clone_name=name,
+        )
 
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
         kernel_route: Callable[[KernelNodeContext, KernelMessage], bool] | None = None
@@ -771,14 +882,52 @@ class Resource(Node):
         self,
         name: str,
         *,
-        capacity: float = 1.0,
+        capacity: CapacitySource = 1.0,
         service_time: ServiceSource = 0.0,
         entry_list: str | None = None,
         internal_list: str | None = None,
         position: RoutingPosition = "last",
     ) -> None:
         super().__init__(name)
-        self._capacity = _positive(capacity, label=f"Resource {name!r} capacity")
+        capacity_label = f"Resource {name!r} capacity"
+        raw_capacity: object = cast("object", capacity)
+        if isinstance(raw_capacity, Array):
+            if raw_capacity.ndim != 1:
+                raise AuthoringError(f"{capacity_label} array must be one-dimensional.")
+            if raw_capacity.dtype is not int and raw_capacity.dtype is not float:
+                raise AuthoringError(f"{capacity_label} array must have numeric dtype.")
+            self._capacity: (
+                float | Array | tuple[float, ...] | dict[int, float] | Callable[[int], float]
+            ) = raw_capacity
+        elif isinstance(raw_capacity, Mapping):
+            capacity_mapping = cast("Mapping[object, object]", raw_capacity)
+            parsed: dict[int, float] = {}
+            for raw_key, raw_value in capacity_mapping.items():
+                if isinstance(raw_key, bool) or not isinstance(raw_key, int):
+                    raise AuthoringError(
+                        f"{capacity_label} mapping keys must be integers, got {raw_key!r}."
+                    )
+                parsed[raw_key] = _positive(raw_value, label=f"{capacity_label}[{raw_key}]")
+            if not parsed:
+                raise AuthoringError(f"{capacity_label} mapping must not be empty.")
+            self._capacity = parsed
+        elif callable(raw_capacity):
+            self._capacity = cast(
+                "Callable[[int], float]",
+                _callback(raw_capacity, label=capacity_label),
+            )
+        elif isinstance(raw_capacity, Sequence) and not isinstance(
+            raw_capacity, (str, bytes, bytearray)
+        ):
+            sequence = cast("Sequence[object]", raw_capacity)
+            if not sequence:
+                raise AuthoringError(f"{capacity_label} sequence must not be empty.")
+            self._capacity = tuple(
+                _positive(item, label=f"{capacity_label}[{index}]")
+                for index, item in enumerate(sequence)
+            )
+        else:
+            self._capacity = _positive(raw_capacity, label=capacity_label)
         self._position: RoutingPosition = _routing_position(position)
         self._entry_list_name = (
             _list_name(f"EL_{name}", label=f"Resource {name!r} entry_list")
@@ -813,8 +962,13 @@ class Resource(Node):
 
     @property
     def capacity(self) -> float:
-        """Resource capacity."""
-        return self._capacity
+        """Static resource capacity, or an error when capacity is parametric."""
+        if isinstance(self._capacity, float):
+            return self._capacity
+        raise AuthoringError(
+            f"Resource {self.name!r} capacity is parametric and resolves per indexed "
+            "instance or run."
+        )
 
     @property
     def entry_list(self) -> str:
@@ -826,6 +980,72 @@ class Resource(Node):
         """Declared internal-list name (share by passing it to another node)."""
         return self._internal_list_name
 
+    def _resolve_collection_capacity(
+        self,
+        *,
+        name: str,
+        index: int,
+        position: int,
+        collection_indexes: tuple[int, ...],
+    ) -> float:
+        label = f"Resource {name!r} capacity"
+        source = self._capacity
+        if isinstance(source, (int, float)) and not isinstance(source, bool):
+            return _positive(source, label=label)
+        if isinstance(source, Array):
+            try:
+                array_value: object = source[index]
+            except IndexError as exc:
+                raise AuthoringError(f"{label} array: {exc}") from exc
+            return _positive(array_value, label=label)
+        if isinstance(source, Mapping):
+            capacity_mapping = cast("Mapping[int, float]", source)
+            if set(capacity_mapping) != set(collection_indexes):
+                raise AuthoringError(
+                    f"{label} mapping keys must match collection indexes "
+                    f"{collection_indexes!r}, got {tuple(sorted(capacity_mapping))!r}."
+                )
+            return _positive(capacity_mapping[index], label=label)
+        if callable(source):
+            return _positive(source(index), label=f"{label} for index {index}")
+        capacity_sequence = cast("Sequence[float]", source)
+        if len(capacity_sequence) != len(collection_indexes):
+            raise AuthoringError(
+                f"{label} sequence length {len(capacity_sequence)} does not match "
+                f"collection size {len(collection_indexes)}."
+            )
+        return _positive(capacity_sequence[position], label=label)
+
+    def _configure_collection_clone(
+        self,
+        *,
+        name: str,
+        index: int,
+        position: int,
+        collection_name: str,
+        prototype_name: str,
+        collection_indexes: tuple[int, ...],
+    ) -> None:
+        del collection_name
+        self._entry_list_name = _clone_list_name(
+            self._entry_list_name,
+            prefix="EL",
+            prototype_name=prototype_name,
+            clone_name=name,
+        )
+        self._internal_list_name = _clone_list_name(
+            self._internal_list_name,
+            prefix="IL",
+            prototype_name=prototype_name,
+            clone_name=name,
+        )
+        self._capacity = self._resolve_collection_capacity(
+            name=name,
+            index=index,
+            position=position,
+            collection_indexes=collection_indexes,
+        )
+
     def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
         return (
             (self._entry_list_name, ListKind.ENTRY),
@@ -833,6 +1053,11 @@ class Resource(Node):
         )
 
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
+        if not isinstance(self._capacity, float):
+            raise AuthoringError(
+                f"Resource {self.name!r} capacity is parametric; add it through a NodeCollection."
+            )
+        capacity = self._capacity
         distribution = self._service_distribution
         if distribution is not None:
 
@@ -850,7 +1075,7 @@ class Resource(Node):
 
             return KernelResourceNode(
                 self.name,
-                capacity=self._capacity,
+                capacity=capacity,
                 service_time=kernel_distribution_service,
                 entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
                     self._entry_list_name, kind=ListKind.ENTRY
@@ -865,7 +1090,7 @@ class Resource(Node):
         if not callable(service):
             return KernelResourceNode(
                 self.name,
-                capacity=self._capacity,
+                capacity=capacity,
                 service_time=cast("float", service),
                 entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
                     self._entry_list_name, kind=ListKind.ENTRY
@@ -901,7 +1126,7 @@ class Resource(Node):
 
         return KernelResourceNode(
             self.name,
-            capacity=self._capacity,
+            capacity=capacity,
             service_time=kernel_service,
             entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
                 self._entry_list_name, kind=ListKind.ENTRY
@@ -944,6 +1169,24 @@ class Exit(Node):
 
     def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
         return ((self._entry_list_name, ListKind.ENTRY),)
+
+    def _configure_collection_clone(
+        self,
+        *,
+        name: str,
+        index: int,
+        position: int,
+        collection_name: str,
+        prototype_name: str,
+        collection_indexes: tuple[int, ...],
+    ) -> None:
+        del index, position, collection_name, collection_indexes
+        self._entry_list_name = _clone_list_name(
+            self._entry_list_name,
+            prefix="EL",
+            prototype_name=prototype_name,
+            clone_name=name,
+        )
 
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
         entry_list = session._message_list(  # pyright: ignore[reportPrivateUsage]
@@ -1160,6 +1403,16 @@ class ModelContext:
     def node_name(self) -> str:
         """Name of the executing node."""
         return self._node.name
+
+    @property
+    def index(self) -> int | None:
+        """Index of the executing node instance, or ``None`` for singleton nodes."""
+        return self._node.index
+
+    @property
+    def collection(self) -> str | None:
+        """Indexed collection name of the executing node, or ``None``."""
+        return self._node.collection
 
     @property
     def now(self) -> float:
@@ -1450,6 +1703,17 @@ class ModelContext:
         gate.toggle()
         return gate.is_open
 
+    def resource_capacity(self, node: Node | str | None = None) -> float:
+        """Return a Resource node's current capacity (default: current node)."""
+        target = self._node.name if node is None else self._resolve_target(node)
+        return self._kernel_ctx.resource_capacity(target)
+
+    def set_resource_capacity(self, capacity: float, node: Node | str | None = None) -> None:
+        """Update a Resource node's capacity at the current simulation time."""
+        validated = _positive(capacity, label="Resource capacity")
+        target = self._node.name if node is None else self._resolve_target(node)
+        self._kernel_ctx.set_resource_capacity(validated, target)
+
     def get_metric(self, name: str, default: MetricValue = None) -> MetricValue:
         """Return a current result metric value, or ``default`` when absent."""
         builder = self._session._builder  # pyright: ignore[reportPrivateUsage]
@@ -1531,12 +1795,156 @@ def _validated_payload_mapping(
     return dict(string_payload)
 
 
+class NodeCollection[NodeT: Node]:
+    """Ordered collection of independent indexed node instances.
+
+    ``indexes`` gives explicit integer indexes (for example ``range(1, 5)`` for
+    legacy GLIDER ``[1..4]``); alternatively ``count`` and ``start`` create
+    ``range(start, start + count)`` (Pythonic 0-based by default). Indexing the
+    collection uses those exact integer indexes and never wraps or offsets them.
+    """
+
+    __slots__ = (
+        "_indexes",
+        "_model",
+        "_name",
+        "_nodes",
+        "_nodes_by_index",
+        "_prototype",
+    )
+
+    def __init__(
+        self,
+        prototype: NodeT,
+        *,
+        count: int | None = None,
+        indexes: Iterable[int] | None = None,
+        start: int = 0,
+        name: str | None = None,
+    ) -> None:
+        if prototype._model is not None:  # pyright: ignore[reportPrivateUsage]
+            raise AuthoringError(
+                f"NodeCollection prototype {prototype.name!r} already belongs to a model."
+            )
+        if prototype.index is not None:
+            raise AuthoringError(
+                f"NodeCollection prototype {prototype.name!r} must not already be indexed."
+            )
+        if count is not None and indexes is not None:
+            raise AuthoringError("NodeCollection accepts either count or indexes, not both.")
+        if indexes is not None:
+            if isinstance(indexes, (str, bytes, bytearray)):
+                raise AuthoringError("NodeCollection indexes must be an iterable of integers.")
+            try:
+                raw_indexes: tuple[object, ...] = tuple(cast("Iterable[object]", indexes))
+            except TypeError as exc:
+                raise AuthoringError(
+                    "NodeCollection indexes must be an iterable of integers."
+                ) from exc
+            if not raw_indexes:
+                raise AuthoringError("NodeCollection indexes must not be empty.")
+        else:
+            if count is None:
+                raise AuthoringError("NodeCollection requires count=... or indexes=...")
+            if type(count) is not int or count <= 0:
+                raise AuthoringError(
+                    f"NodeCollection count must be a positive integer, got {count!r}."
+                )
+            if type(start) is not int or start < 0:
+                raise AuthoringError(
+                    f"NodeCollection start must be a non-negative integer, got {start!r}."
+                )
+            raw_indexes = tuple(range(start, start + count))
+
+        resolved_indexes: list[int] = []
+        seen: set[int] = set()
+        for raw_index in raw_indexes:
+            if isinstance(raw_index, bool) or not isinstance(raw_index, int):
+                raise AuthoringError(f"NodeCollection indexes must be integers, got {raw_index!r}.")
+            if raw_index < 0:
+                raise AuthoringError(
+                    f"NodeCollection indexes must be non-negative, got {raw_index!r}."
+                )
+            if raw_index in seen:
+                raise AuthoringError(f"NodeCollection index {raw_index} is listed more than once.")
+            seen.add(raw_index)
+            resolved_indexes.append(raw_index)
+        index_values = tuple(resolved_indexes)
+        collection_name = (
+            prototype.name if name is None else _identifier(name, label="NodeCollection name")
+        )
+        nodes = tuple(
+            cast(
+                "NodeT",
+                prototype._clone_for_collection(  # pyright: ignore[reportPrivateUsage]
+                    name=f"{collection_name}_{index}",
+                    index=index,
+                    position=position,
+                    collection_name=collection_name,
+                    prototype_name=prototype.name,
+                    collection_indexes=index_values,
+                ),
+            )
+            for position, index in enumerate(index_values)
+        )
+        self._prototype = prototype
+        self._name = collection_name
+        self._indexes = index_values
+        self._nodes = nodes
+        self._nodes_by_index = dict(zip(index_values, nodes, strict=True))
+        self._model: Model | None = None
+
+    @property
+    def name(self) -> str:
+        """Collection base name."""
+        return self._name
+
+    @property
+    def prototype(self) -> NodeT:
+        """Template node used to create the instances."""
+        return self._prototype
+
+    @property
+    def indexes(self) -> tuple[int, ...]:
+        """Explicit instance indexes in declaration order."""
+        return self._indexes
+
+    @property
+    def nodes(self) -> tuple[NodeT, ...]:
+        """Concrete node instances in declaration order."""
+        return self._nodes
+
+    def __len__(self) -> int:
+        return len(self._nodes)
+
+    def __iter__(self) -> Iterator[NodeT]:
+        return iter(self._nodes)
+
+    def __getitem__(self, index: int) -> NodeT:
+        if type(index) is not int:
+            raise TypeError(f"NodeCollection indexes must be integers, got {index!r}.")
+        node = self._nodes_by_index.get(index)
+        if node is None:
+            raise IndexError(
+                f"NodeCollection {self._name!r} has no index {index}; "
+                f"available indexes: {self._indexes!r}."
+            )
+        return node
+
+    def __repr__(self) -> str:
+        return (
+            f"NodeCollection(name={self._name!r}, indexes={self._indexes!r}, "
+            f"node_type={type(self._prototype).__name__})"
+        )
+
+
 class Model:
     """Reusable object-oriented model definition."""
 
     __slots__ = (
         "_connections",
         "_description",
+        "_groups",
         "_initial_activations",
         "_name",
         "_nodes_by_name",
@@ -1548,6 +1956,7 @@ class Model:
         self._description = description
         self._nodes_order: list[Node] = []
         self._nodes_by_name: dict[str, Node] = {}
+        self._groups: list[tuple[Node, ...]] = []
         self._connections: dict[str, tuple[str, ...]] = {}
         self._initial_activations: list[_InitialActivation] = []
 
@@ -1571,8 +1980,35 @@ class Model:
         """Explicit outgoing connections by source node name."""
         return dict(self._connections)
 
-    def add(self, node: NodeT) -> NodeT:
-        """Add a node definition and return it for inline use."""
+    @overload
+    def add(self, node: NodeCollection[NodeT], /) -> NodeCollection[NodeT]: ...
+
+    @overload
+    def add(self, node: NodeT, /) -> NodeT: ...
+
+    def add(self, node: NodeT | NodeCollection[NodeT], /) -> NodeT | NodeCollection[NodeT]:
+        """Add a node or node collection and return it for inline use."""
+        if isinstance(node, NodeCollection):
+            if node._model is not None:  # pyright: ignore[reportPrivateUsage]
+                raise AuthoringError(
+                    f"NodeCollection {node.name!r} already belongs to a model and cannot be reused."
+                )
+            for instance in node.nodes:
+                if instance._model is not None:  # pyright: ignore[reportPrivateUsage]
+                    raise AuthoringError(
+                        f"Node {instance.name!r} already belongs to a model and cannot be reused."
+                    )
+                if instance.name in self._nodes_by_name:
+                    raise AuthoringError(
+                        f"Node name {instance.name!r} is already used in model {self._name!r}."
+                    )
+            node._model = self  # pyright: ignore[reportPrivateUsage]
+            for instance in node.nodes:
+                instance._model = self  # pyright: ignore[reportPrivateUsage]
+                self._nodes_order.append(instance)
+                self._nodes_by_name[instance.name] = instance
+            self._groups.append(node.nodes)
+            return node
         if not isinstance(
             node,
             (Input, Line, Gate, Decision, Resource, Exit, General, Autonomous),
@@ -1592,72 +2028,173 @@ class Model:
         node._model = self  # pyright: ignore[reportPrivateUsage]
         self._nodes_order.append(node)
         self._nodes_by_name[node.name] = node
+        self._groups.append((node,))
         return node
 
-    def connect(self, source: Node | str, *targets: Node | str) -> Model:
+    def add_indexed(
+        self,
+        prototype: NodeT,
+        *,
+        count: int | None = None,
+        indexes: Iterable[int] | None = None,
+        start: int = 0,
+        name: str | None = None,
+    ) -> NodeCollection[NodeT]:
+        """Create, add, and return a :class:`NodeCollection` in this model."""
+        collection = NodeCollection(
+            prototype,
+            count=count,
+            indexes=indexes,
+            start=start,
+            name=name,
+        )
+        return self.add(collection)
+
+    def connect(
+        self,
+        source: Node | str | NodeCollection[Node],
+        *targets: Node | str | NodeCollection[Node],
+    ) -> Model:
         """Define explicit successors for ``source`` and return the model for chaining.
 
-        May be called once per source. With no targets, the source explicitly
-        has no successors. Nodes without an explicit connection use the next
-        node in declaration order as their default successor.
+        May be called once per concrete source node. Indexed collections may be
+        used as sources to connect every instance, and as targets to match
+        instances by equal index. With no targets, the source explicitly has no
+        successors. Nodes without an explicit connection use the next
+        declaration group as their default successor.
         """
-        source_node = self._resolve_node_ref(source)
-        if source_node.name in self._connections:
-            raise AuthoringError(f"Successors for node {source_node.name!r} are already defined.")
-        target_names: list[str] = []
-        seen: set[str] = set()
-        for target in targets:
-            target_node = self._resolve_node_ref(target)
-            if target_node.name in seen:
+        if isinstance(source, NodeCollection):
+            self._require_collection(source)
+            source_nodes = source.nodes
+        else:
+            source_nodes = (self._resolve_node_ref(source),)
+        pending: list[tuple[Node, tuple[str, ...]]] = []
+        for source_node in source_nodes:
+            if source_node.name in self._connections:
                 raise AuthoringError(
-                    f"Connection from {source_node.name!r} lists target "
-                    f"{target_node.name!r} more than once."
+                    f"Successors for node {source_node.name!r} are already defined."
                 )
-            seen.add(target_node.name)
-            target_names.append(target_node.name)
-        self._connections[source_node.name] = tuple(target_names)
+            target_names: list[str] = []
+            seen: set[str] = set()
+            for target in targets:
+                for target_node in self._resolve_connection_targets(source_node, target):
+                    if target_node.name in seen:
+                        raise AuthoringError(
+                            f"Connection from {source_node.name!r} lists target "
+                            f"{target_node.name!r} more than once."
+                        )
+                    seen.add(target_node.name)
+                    target_names.append(target_node.name)
+            pending.append((source_node, tuple(target_names)))
+        for source_node, resolved_targets in pending:
+            self._connections[source_node.name] = resolved_targets
         return self
+
+    def _require_collection(self, collection: NodeCollection[Node]) -> None:
+        if collection._model is not self:  # pyright: ignore[reportPrivateUsage]
+            raise AuthoringError(
+                f"NodeCollection {collection.name!r} does not belong to model {self._name!r}."
+            )
+
+    def _resolve_connection_targets(
+        self,
+        source_node: Node,
+        target: Node | str | NodeCollection[Node],
+    ) -> tuple[Node, ...]:
+        if isinstance(target, NodeCollection):
+            self._require_collection(target)
+            if source_node.index is not None:
+                try:
+                    return (target[source_node.index],)
+                except IndexError as exc:
+                    raise AuthoringError(
+                        f"Target collection {target.name!r} has no instance matching "
+                        f"index {source_node.index} for source {source_node.name!r}."
+                    ) from exc
+            if len(target.nodes) == 1:
+                return target.nodes
+            raise AuthoringError(
+                f"Connection from non-indexed node {source_node.name!r} to indexed "
+                f"collection {target.name!r} is ambiguous; connect individual instances."
+            )
+        return (self._resolve_node_ref(target),)
 
     def activate(
         self,
-        node: Node | str,
+        node: Node | str | NodeCollection[Node],
         at: float = 0.0,
         *,
         priority: int = 0,
         label: str | None = None,
     ) -> Model:
-        """Schedule an initial activation applied at the start of every run.
+        """Schedule initial activation(s) applied at the start of every run.
 
         Only Input, Gate, General, and Autonomous nodes can be activated this way.
-        May be called multiple times for different nodes or times.
+        Passing a NodeCollection schedules every instance at ``at``.
         """
-        target = self._resolve_node_ref(node)
-        if not isinstance(target, (Input, Gate, General, Autonomous)):
-            raise AuthoringError(
-                f"Node {target.name!r} cannot be activated by a scheduled event; only "
-                "Input, Gate, General, and Autonomous nodes accept initial activations."
-            )
+        if isinstance(node, NodeCollection):
+            self._require_collection(node)
+            targets = node.nodes
+        else:
+            targets = (self._resolve_node_ref(node),)
+        for target in targets:
+            if not isinstance(target, (Input, Gate, General, Autonomous)):
+                raise AuthoringError(
+                    f"Node {target.name!r} cannot be activated by a scheduled event; only "
+                    "Input, Gate, General, and Autonomous nodes accept initial activations."
+                )
         try:
             activation_time = coerce_time(at, name="at")
         except InvalidTimeError as exc:
             raise AuthoringError(str(exc)) from exc
         validated_priority = _priority(priority)
-        self._initial_activations.append(
-            _InitialActivation(target.name, activation_time, validated_priority, label)
-        )
+        for target in targets:
+            self._initial_activations.append(
+                _InitialActivation(target.name, activation_time, validated_priority, label)
+            )
         return self
 
     def resolved_connections(self) -> dict[str, tuple[str, ...]]:
-        """Return resolved successors for every node, including default sequence links."""
+        """Return resolved successors for every node, including default sequence links.
+
+        Default links connect a declaration group to the next group: a single
+        next node is the successor for every instance; indexed-to-indexed groups
+        match instances by equal index. Other ambiguous combinations require
+        explicit ``connect(...)`` calls and raise ``AuthoringError``.
+        """
         resolved: dict[str, tuple[str, ...]] = {}
-        for index, node in enumerate(self._nodes_order):
-            explicit = self._connections.get(node.name)
-            if explicit is not None:
-                resolved[node.name] = explicit
-            elif index + 1 < len(self._nodes_order):
-                resolved[node.name] = (self._nodes_order[index + 1].name,)
-            else:
-                resolved[node.name] = ()
+        for group_index, group in enumerate(self._groups):
+            next_group = (
+                self._groups[group_index + 1] if group_index + 1 < len(self._groups) else ()
+            )
+            for node in group:
+                explicit = self._connections.get(node.name)
+                if explicit is not None:
+                    resolved[node.name] = explicit
+                    continue
+                if not next_group:
+                    resolved[node.name] = ()
+                    continue
+                if len(next_group) == 1:
+                    resolved[node.name] = (next_group[0].name,)
+                    continue
+                if node.index is not None:
+                    match = next(
+                        (candidate for candidate in next_group if candidate.index == node.index),
+                        None,
+                    )
+                    if match is not None:
+                        resolved[node.name] = (match.name,)
+                        continue
+                    raise AuthoringError(
+                        f"Indexed node {node.name!r} has no default successor matching "
+                        f"index {node.index} in the next declaration group; define explicit "
+                        "connections."
+                    )
+                raise AuthoringError(
+                    f"Default successor for node {node.name!r} is ambiguous because the "
+                    "next declaration group is indexed; define explicit connections."
+                )
         return resolved
 
     def successors(self, node: Node | str) -> tuple[str, ...]:
@@ -1857,7 +2394,7 @@ class SimulationSession:
         self._runtime = NetworkRuntime(
             nodes=kernel_nodes,
             messages=message_specs,
-            connections=model.connections,
+            connections=model.resolved_connections(),
         )
         trackers: list[QueueStats | ResourceStats | ExitStats] = []
         seen_lists: set[int] = set()

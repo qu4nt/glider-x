@@ -18,6 +18,12 @@ This reference is generated from the Python source with `mkdocstrings`.
 
 ::: gliderx.distributions
 
+## Arrays and enumerations
+
+::: gliderx.arrays
+
+::: gliderx.enums
+
 ## Utilities and parameter validation
 
 ::: gliderx.utils

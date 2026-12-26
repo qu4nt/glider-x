@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping
+from enum import IntEnum
 from inspect import get_annotations
 from typing import ClassVar, cast, get_origin, get_type_hints
 
@@ -35,6 +36,7 @@ def _coerce_typed_value(
     *,
     context: str,
     field_name: str,
+    enum_type: type[IntEnum] | None = None,
 ) -> SpecScalar:
     if value_type is ValueType.REAL:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -46,6 +48,21 @@ def _coerce_typed_value(
             raise AuthoringError(f"{context}: field {field_name!r} must be a finite real number.")
         return 0.0 if real == 0 else real
     if value_type is ValueType.INTEGER:
+        if enum_type is not None:
+            if isinstance(value, enum_type):
+                return int(value.value)
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise AuthoringError(
+                    f"{context}: field {field_name!r} expects {enum_type.__name__}, got {value!r}."
+                )
+            try:
+                return int(enum_type(value).value)
+            except ValueError as exc:
+                allowed = ", ".join(f"{member.name}={int(member.value)}" for member in enum_type)
+                raise AuthoringError(
+                    f"{context}: field {field_name!r} expects {enum_type.__name__} "
+                    f"({allowed}), got {value!r}."
+                ) from exc
         if isinstance(value, bool) or not isinstance(value, int):
             raise AuthoringError(
                 f"{context}: field {field_name!r} expects an integer, got {value!r}."
@@ -77,6 +94,8 @@ def _hint_value_type(hint: object) -> ValueType | None:
         return ValueType.BOOLEAN
     if hint is str:
         return ValueType.STRING
+    if isinstance(hint, type) and issubclass(hint, IntEnum):
+        return ValueType.INTEGER
     return None
 
 
@@ -84,8 +103,9 @@ class Message:
     """Base class for user-declared typed messages.
 
     Declare fields with annotations using ``float``, ``int``, ``bool``, or
-    ``str``. A class attribute gives a field a default; annotate without a
-    value to make it required::
+    ``str`` or an integer-backed :class:`enum.IntEnum` subclass. A class
+    attribute gives a field a default; annotate without a value to make it
+    required::
 
         class Patient(Message):
             service: float
@@ -101,6 +121,7 @@ class Message:
     _schema: ClassVar[MessageSpec]
     _field_specs: ClassVar[tuple[FieldSpec, ...]] = ()
     _field_map: ClassVar[dict[str, FieldSpec]] = {}
+    _enum_fields: ClassVar[dict[str, type[IntEnum]]] = {}
 
     __slots__ = ("_data", "_kernel", "_session")
 
@@ -118,8 +139,9 @@ class Message:
             ) from exc
 
         fields: list[FieldSpec] = []
+        enum_fields: dict[str, type[IntEnum]] = {}
         for field_name in raw_annotations:
-            hint = hints.get(field_name)
+            hint: object = cast("object", hints.get(field_name))
             if get_origin(hint) is ClassVar:
                 continue
             if _IDENTIFIER_RE.fullmatch(field_name) is None:
@@ -138,8 +160,13 @@ class Message:
             if value_type is None:
                 raise AuthoringError(
                     f"Message {cls.__name__!r} field {field_name!r} must be annotated "
-                    f"float, int, bool, or str, got {hint!r}."
+                    f"float, int, bool, str, or an IntEnum subclass, got {hint!r}."
                 )
+            enum_type: type[IntEnum] | None = (
+                hint if isinstance(hint, type) and issubclass(hint, IntEnum) else None
+            )
+            if enum_type is not None:
+                enum_fields[field_name] = enum_type
             raw_default = cls.__dict__.get(field_name, _MISSING)
             if raw_default is _MISSING:
                 fields.append(FieldSpec(field_name, value_type))
@@ -154,6 +181,7 @@ class Message:
                     raw_default,
                     context=f"Message {cls.__name__!r} default",
                     field_name=field_name,
+                    enum_type=enum_type,
                 )
                 fields.append(FieldSpec(field_name, value_type, default=default))
 
@@ -176,6 +204,7 @@ class Message:
         cls._schema = schema
         cls._field_specs = tuple(fields)
         cls._field_map = {field.name: field for field in fields}
+        cls._enum_fields = enum_fields
 
     def __init__(self, **values: object) -> None:
         message_cls = type(self)
@@ -213,6 +242,7 @@ class Message:
                 raw_value,
                 context=cls.__name__,
                 field_name=field.name,
+                enum_type=cls._enum_fields.get(field.name),
             )
         return data
 
@@ -232,31 +262,46 @@ class Message:
             kernel = object.__getattribute__(self, "_kernel")
             if kernel is not None:
                 value: object = kernel[name]
-                return value
-            data = object.__getattribute__(self, "_data")
-            if data is None:  # pragma: no cover - defensive invariant
-                raise AttributeError(name)
-            return data[name]
+            else:
+                data = object.__getattribute__(self, "_data")
+                if data is None:  # pragma: no cover - defensive invariant
+                    raise AttributeError(name)
+                value = data[name]
+            enum_type = type(self)._enum_fields.get(name)
+            if enum_type is not None:
+                return enum_type(cast("int", value))
+            return value
         raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
 
     def __setattr__(self, name: str, value: object) -> None:
         if name in type(self)._field_map:
+            field = type(self)._field_map[name]
+            enum_type = type(self)._enum_fields.get(name)
+            normalized = value
+            if enum_type is not None:
+                normalized = _coerce_typed_value(
+                    field.value_type,
+                    value,
+                    context=type(self).__name__,
+                    field_name=name,
+                    enum_type=enum_type,
+                )
             kernel = object.__getattribute__(self, "_kernel")
             if kernel is not None:
                 try:
-                    kernel.set_field(name, value)
+                    kernel.set_field(name, normalized)
                 except MessageValidationError as exc:
                     raise AuthoringError(str(exc)) from exc
                 return
             data = object.__getattribute__(self, "_data")
             if data is None:  # pragma: no cover - defensive invariant
                 raise AuthoringError("Message has no payload data.")
-            field = type(self)._field_map[name]
             data[name] = _coerce_typed_value(
                 field.value_type,
-                value,
+                normalized,
                 context=type(self).__name__,
                 field_name=name,
+                enum_type=enum_type,
             )
             return
         if name.startswith("_"):

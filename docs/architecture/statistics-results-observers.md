@@ -99,10 +99,14 @@ time-weighted, starting from zero:
 | `allocated_time` | Integral of capacity in use over elapsed time (`in_use_mean * elapsed`). |
 | `admitted`, `departed` | Number of admission and departure events. |
 | `active` | `admitted - departed`, allocations still active at summary time. |
-| `capacity` | Resource capacity, or `None` when no event and no constructor capacity was supplied. |
+| `capacity` | Current Resource capacity, or `None` when no event and no constructor capacity was supplied. |
 
-Capacity changes during a tracked run are not supported and raise
-`StatisticsError`. Utilisation fields are `None` when capacity is unknown.
+Capacity updates are supported through `ResourceCapacityEvent`: the tracker
+updates its capacity and records a new time-weighted utilisation ratio
+(`in_use / capacity`) at each admission, departure, or capacity-change event.
+`utilisation.mean` and `.max` are time-weighted ratios; they are `None` when
+capacity has never been known. `in_use` statistics remain independent of
+capacity changes.
 
 ### `ExitStats(node_id, start_time=0.0)`
 
@@ -150,6 +154,8 @@ An observation is one of three immutable dataclasses:
 - `ResourceEvent` — admission or departure snapshot with node id, time, message
   id, amount, capacity, in-use/available values, admission time, and departure
   time;
+- `ResourceCapacityEvent` — capacity change snapshot with node id, time, old/new
+  capacity, in-use, and available values;
 - `ExitEvent` — processing snapshot with node id, time, message id, message
   type, root id, creation time, and sojourn time.
 

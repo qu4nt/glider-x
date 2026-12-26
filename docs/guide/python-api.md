@@ -64,6 +64,9 @@ connections.
 - `model.add(node)` adds `Input`, `Line`, `Gate`, `Decision`, `Resource`, `Exit`,
   `General`, or `Autonomous` and returns it. Node names and model names must be
   lowercase snake_case identifiers. A node instance can belong to only one model.
+- `model.add_indexed(prototype, count=..., indexes=..., start=0, name=None)` (or
+  `model.add(gx.NodeCollection(...))`) adds a collection of independent indexed
+  node instances; see [Indexed node collections](#indexed-node-collections).
 - `model.connect(source, *targets)` sets explicit successors for a source and
   returns the model for chaining. It may be called once per source. An empty
   target list explicitly removes successors. Targets may be node objects or node
@@ -187,15 +190,21 @@ per predecessor.
 ### Resource
 
 `gx.Resource(name, capacity=1.0, service_time=0.0, entry_list=None,
-internal_list=None)` validates capacity as a
-positive finite number and service time as a non-negative finite number,
-declarative `Distribution`, or callback. When given a distribution, the default
-serve behavior samples it from the resource's node-keyed RNG stream. In a
-callback `(ctx, message)` you may either return the duration or call
-`ctx.stay(duration)`; doing both or neither is an `AuthoringError`.
+internal_list=None, position="last")` validates capacity as a positive finite
+number or parametric capacity source (see
+[Parametric resource capacities](#parametric-resource-capacities)) and service
+time as a non-negative finite number, declarative `Distribution`, or callback.
+When given a distribution, the default serve behavior samples it from the
+resource's node-keyed RNG stream. In a callback `(ctx, message)` you may either
+return the duration or call `ctx.stay(duration)`; doing both or neither is an
+`AuthoringError`.
 
 Messages wait in `EL_<name>`, are admitted while capacity remains, occupy
-`IL_<name>`, and depart deterministically while releasing capacity. See
+`IL_<name>`, and depart deterministically while releasing capacity. Capacity can
+also be queried/updated at runtime with `ctx.resource_capacity(node=None)` and
+`ctx.set_resource_capacity(value, node=None)`; increasing capacity marks the
+resource for rescanning, and decreasing it preserves active allocations while
+blocking new admissions. See
 [Core node runtime](../architecture/core-nodes.md) for kernel-level details.
 
 ### Exit
@@ -327,6 +336,73 @@ def scan(ctx: gx.ModelContext) -> None:
   expose typed scan metadata. Line, Gate, Decision, Resource, Exit, and General
   loops honour stop/restart controls.
 
+## Indexed node collections
+
+`gx.NodeCollection(prototype, count=..., indexes=..., start=0, name=None)`
+creates concrete independent instances of a prototype node. `model.add(collection)`
+or `model.add_indexed(prototype, ...)` adds the whole collection.
+
+```python
+gates = model.add_indexed(
+    gx.Gate("gates", is_open=False, on_activate=toggle_gate),
+    indexes=range(1, 5),  # legacy GLIDER [1..4]; count=4 defaults to 0..3
+)
+model.activate(gates[2], at=310.0)  # one specific instance
+ctx.send(message, gates[ctx.index])  # route to the current/selected instance
+```
+
+- **Indexing rules:** `count=N` defaults to `start=0`, giving Pythonic indexes
+  `0..N-1`. Pass `indexes=range(first, last + 1)` for legacy inclusive bounds
+  such as `[1..4]`; collection membership tests use those exact integers with no
+  offset or negative wraparound. Out-of-range indexes raise `IndexError`.
+- **Instance identity:** instances are named `<collection>_<index>` (for example
+  `gates_1`), belong to the model as ordinary concrete nodes, and expose
+  `node.index`, `node.collection`, and `node.is_indexed`. `len(collection)`,
+  iteration, `collection.nodes`, `collection.indexes`, `collection[index]`, and
+  `collection.name` are available.
+- **Behaviour and state:** all instances share the prototype callbacks while
+  each kernel node keeps its own lists, Gate state, Resource capacity, RNG
+  stream keyed by instance name, and metrics (for example `queue.EL_gates_1.*`,
+  `resource.servers_2.*`). In callbacks `ctx.index` is the instance index
+  (`None` for singleton nodes), `ctx.collection` is the collection name, and
+  `ctx.node` / `ctx.node_name` identify the concrete instance.
+- **Scheduling and routing:** use `collection[index]` (or its concrete name
+  `"gates_1"`) in `model.activate`, `ctx.schedule_*`, `ctx.activate_now`,
+  `ctx.deactivate`, and `ctx.send`. `model.activate(collection, at=...)`
+  schedules every instance at the same time. `model.connect(collection, ...)`
+  applies connections to every source instance; indexed target collections match
+  by equal index, and a single-node target is shared by all instances.
+- **Default successors:** a declaration group's default successor is the next
+  declaration group: a single next node is the successor for every instance;
+  indexed-to-indexed groups map instances with equal indexes. A non-indexed node
+  followed by an indexed group, or mismatched index sets, is ambiguous and fails
+  validation with `AuthoringError`; define explicit `connect(...)` calls.
+
+## Parametric resource capacities
+
+`Resource.capacity` accepts a fixed positive number or a parametric source for
+indexed collections: a `gx.Array` indexed by the instance index, a mapping from
+index to capacity, a sequence in collection order, or a callable `index -> value`.
+Each instance resolves and stores an independent numeric capacity.
+
+```python
+capacities = gx.Array.from_bounds(1, 4, default=1.0)
+capacities[1], capacities[2], capacities[3], capacities[4] = 5.0, 3.0, 2.0, 1.0
+berths = model.add_indexed(
+    gx.Resource("berth", capacity=capacities, service_time=1.0),
+    indexes=range(1, 5),
+)
+```
+
+Parametric capacities must match collection indexes/dimensions: array indexes,
+mapping keys, and sequence length are validated; a standalone non-collection
+Resource with parametric capacity raises `AuthoringError`. Capacity can be
+updated while running with `ctx.set_resource_capacity(new_value, node)` (or
+`ctx.resource_capacity(node)` to read it). Updates emit
+`ResourceCapacityEvent` observers, mark the resource for rescanning, preserve
+active allocations when capacity decreases, and update capacity/utilisation
+metrics.
+
 ## Parameters and validation
 
 `@gx.parameters` turns an annotated class into an immutable, slotted dataclass
@@ -371,6 +447,72 @@ implemented in `gliderx.distributions`; `gliderx.distributions.sample(stream,
 distribution)` and `gliderx.distributions.positive_normal(stream, mean, std_dev)`
 can also be called directly.
 
+## Arrays
+
+`gx.Array` provides mutable homogeneous integer-indexed variables with explicit
+bounds and one or more dimensions. Use it for model variables and parametric
+capacity tables without losing index validation.
+
+```python
+from gliderx import Array
+
+rates = Array([1.0, 2.0, 3.0])  # shape (3,), indexes 0..2
+grid = Array((7, 5), default=0.0, lower=(1, 1))  # ARRAY[1..7, 1..5]
+legacy = Array.from_bounds(1, 4, default=0.0)  # ARRAY[1..4]
+enum_table = Array.for_enum(Status, default=0.0)  # indexes Status integer values
+
+grid[1, 1] = 2.5
+legacy[4] = 8.0
+rates[0] = 4
+```
+
+- Construct from nested values (`Array([[1, 2], [3, 4]])`), from a shape with a
+  default (`Array(shape=(3,), default=0.0)` or `Array((2, 3), default=0)`), or
+  from inclusive legacy bounds with `Array.from_bounds(lower, upper,
+  default=...)`. `Array.for_enum(enum_type, default=...)` creates an array over
+  a contiguous integer enumeration's values.
+- `shape`, `lower`, `upper`, `ndim`, `size`, `dtype`, `values`, and `to_nested()`
+  expose structure; `fill(value)`, `copy()`, iteration, indexing, and assignment
+  are supported. `dtype` may be `int`, `float`, `bool`, `str`, or an `IntEnum`
+  subclass; omitted dtype is inferred and must be homogeneous.
+- **Conversion rules:** Pythonic default arrays are 0-based (`lower=0`). Legacy
+  GLIDER `ARRAY[1..N]` maps to `lower=1` (or `Array.from_bounds(1, N, ...)`),
+  and `ARRAY[a..b, c..d]` maps to `lower=(a, c)` with shape `(b-a+1, d-c+1)`.
+  GLIDER `A[i]` becomes `a[i]` with explicit `lower=...` or `a[i-1]` for 0-based
+  arrays; 2D `A[i, j]` becomes `a[i, j]`. Negative bounds are allowed; indexes
+  outside the declared inclusive bounds raise `IndexError`. Ragged nested
+  values, dimension mismatches, and non-positive dimensions raise
+  `AuthoringError`.
+- Integer-backed `IntEnum` members can be used directly as 1D array indexes (for
+  example `enum_table[Status.OPEN]`).
+
+## Enumerations
+
+`gx.Enum` is an integer-backed `enum.IntEnum` base (standard-library `IntEnum`
+subclasses are also accepted). Use enumeration classes for switch-like values
+in typed messages and arrays:
+
+```python
+class Status(gx.Enum):
+    OPEN = 1
+    CLOSED = 2
+
+
+class Ticket(gx.Message):
+    status: Status = Status.OPEN
+
+
+ticket = Ticket(status=Status.CLOSED)
+assert ticket.status is Status.CLOSED
+assert ticket.status == Status.CLOSED
+```
+
+Enum message fields validate allowed members/defaults, serialize as their
+integer `ValueType.INTEGER` value, and convert live views back to enum members
+so comparisons and identity checks remain natural. `gx.Enum.names()`,
+`values()`, `from_name()`, and `from_value()` are convenience helpers.
+`Enum` values can also index arrays and drive `Array.for_enum`.
+
 ## Typed messages
 
 Declare a message by subclassing `gx.Message` and annotating fields with
@@ -413,6 +555,7 @@ Every authoring callback receives `ModelContext`:
 |---|---|
 | `now` | Current simulation time. |
 | `node`, `node_name` | Executing authoring node and its name. |
+| `index`, `collection` | Indexed node instance index/collection name, or `None` for singleton nodes. |
 | `rng` | Default `RandomStream` keyed by the current node name. |
 | `streams` | The run's `RandomStreams` collection. |
 | `stream(purpose="default", antithetic=False)` | Sub-stream keyed `<node>.<purpose>`. |
@@ -432,6 +575,7 @@ Every authoring callback receives `ModelContext`:
 | `list_messages(list_name)` | Live typed views of messages in a named list, in list order. |
 | `take_message(list_name, index=0)` | Remove and return a live typed message from a named list, or `None` when empty. |
 | `gate_is_open(node=None)` / `set_gate_open(bool, node=None)` / `toggle_gate(node=None)` | Inspect or change Gate state during a run; `node=None` targets the current node. |
+| `resource_capacity(node=None)` / `set_resource_capacity(value, node=None)` | Read or update a Resource node's capacity at the current time. |
 | `set_metric(name, value, unit=None, description="")` | Add or replace a scalar result metric. |
 | `get_metric(name, default=None)` | Read the current value of a result metric. |
 | `increment_metric(name, amount=1, initial=0, unit=None, description=None)` | Increment a numeric metric (starting from `initial` if absent), preserving existing unit/description unless replaced. |
@@ -519,6 +663,7 @@ The current core supports Input, Line, Gate, Decision, Resource, Exit, General,
 and Autonomous nodes, typed messages, callbacks, RNG streams, declarative
 distributions, automatic statistics, shared explicit message lists, routing
 placement/copies, scheduled/immediate activation and deactivation, explicit scan
-controls, results, and the basic CLI. Continuous nodes, portable JSON/YAML export
-of Python models, preemption, ordering, and partial resource use arrive in later
-milestones.
+controls, indexed node collections, typed arrays, integer-backed enumerations,
+parametric/dynamic resource capacities, results, and the basic CLI. Continuous
+nodes, portable JSON/YAML export of Python models, preemption, ordering, and
+partial resource use arrive in later milestones.

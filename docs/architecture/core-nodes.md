@@ -39,6 +39,7 @@ only one runtime.
 | `is_scanning`, `scan_number`, `first_scan`, `reaction_pass` | Scan-phase metadata for the current node/hook. |
 | `stop_scan()` / `restart_scan()` | Explicit typed `STOPSCAN` / `BEGINSCAN` scan controls (valid during scans only). |
 | `once_per_event(token="default")` | Explicit typed `DOEVENT` equivalent: true once per node/token in the current event batch. |
+| `resource_capacity(node_id=None)` / `set_resource_capacity(capacity, node_id=None)` | Read or update a Resource node's capacity at the current time. |
 
 `node_id=None` in the scheduling helpers targets the current node. Nodes with
 `allow_scheduled_activation=True` (Input, Gate, General, and Autonomous) can be
@@ -300,7 +301,10 @@ general = GeneralNode(
 A Resource node has:
 
 - a finite positive `capacity` (validated; zero, negative, non-finite, boolean,
-  or non-numeric capacities raise `InvalidCapacityError`);
+  or non-numeric capacities raise `InvalidCapacityError`); `capacity` may be
+  updated through `set_capacity()`/the property setter, which publishes a
+  `ResourceCapacityEvent` and marks the resource dirty so queued requests can be
+  admitted when capacity increases;
 - an entry list `EL_<id>` holding waiting requests in FIFO order;
 - an internal list `IL_<id>` holding admitted messages;
 - a `service_time` (legacy `STAY`), either a fixed non-negative finite duration
@@ -338,6 +342,8 @@ Important consequences:
   released.
 - Capacity below 1 is valid but, because requests are currently one unit, no
   request can be admitted. Fractional `USE` arrives in a later milestone.
+- Reducing capacity below current `in_use` does not evict active allocations;
+  new requests wait until departures bring usage below the new capacity.
 - Resource nodes cannot be activated directly by `schedule_activation`.
 
 ## ExitNode
@@ -413,4 +419,5 @@ network.run(until=4.0)
   `ctx.once_per_event(token)`, and `DONODE` → activation-hook versus
   scan-hook separation. `IT`, `NT`, `ACT`, and `DEACT` map to `inter_activate`,
   `schedule_activation`, `schedule_after`/`activate_now`, and `deactivate`.
-- Capacity remains fixed for the lifetime of a Resource node in this milestone.
+- Resource capacity can be fixed or updated at runtime. Reducing it preserves
+  active allocations and blocks new admissions until space is released.

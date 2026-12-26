@@ -26,6 +26,7 @@ from gliderx.kernel.messages import ListEvent, ListEventKind, ListKind, MessageI
 from gliderx.kernel.observers import (
     ExitEvent,
     Observation,
+    ResourceCapacityEvent,
     ResourceEvent,
     ResourceEventKind,
 )
@@ -438,6 +439,7 @@ class ResourceStats:
         "_last_time",
         "_node_id",
         "_start_time",
+        "_utilisation",
     )
 
     def __init__(
@@ -455,6 +457,7 @@ class ResourceStats:
             None if capacity is None else _positive_capacity(capacity, label="Resource capacity")
         )
         self._in_use = TimeWeightedStats(0.0, start_time=self._start_time)
+        self._utilisation = TimeWeightedStats(0.0, start_time=self._start_time)
         self._admitted = 0
         self._departed = 0
         self._last_time = self._start_time
@@ -465,14 +468,28 @@ class ResourceStats:
         return self._node_id
 
     def on_event(self, event: Observation) -> None:
-        """Consume resource events for the tracked node."""
-        if not isinstance(event, ResourceEvent) or event.node_id != self._node_id:
+        """Consume resource and capacity events for the tracked node."""
+        if not isinstance(event, (ResourceEvent, ResourceCapacityEvent)):
+            return
+        if event.node_id != self._node_id:
             return
         if event.time < self._last_time:
             raise StatisticsError(
                 f"ResourceStats {self._node_id!r} received an event at {event.time} "
                 f"before the previous event at {self._last_time}."
             )
+        if isinstance(event, ResourceCapacityEvent):
+            previous = _positive_capacity(event.old_capacity, label="Old capacity")
+            if self._capacity is not None and self._capacity != previous:
+                raise StatisticsError(
+                    f"ResourceStats {self._node_id!r} observed an inconsistent capacity "
+                    f"change from {self._capacity} to {previous}."
+                )
+            self._capacity = _positive_capacity(event.new_capacity, label="New capacity")
+            self._in_use.observe(event.in_use, event.time)
+            self._utilisation.observe(event.in_use / self._capacity, event.time)
+            self._last_time = event.time
+            return
         event_capacity = _positive_capacity(event.capacity, label="Event capacity")
         if self._capacity is None:
             self._capacity = event_capacity
@@ -482,6 +499,7 @@ class ResourceStats:
                 f"{self._capacity} to {event_capacity}."
             )
         self._in_use.observe(event.in_use, event.time)
+        self._utilisation.observe(event.in_use / event_capacity, event.time)
         if event.kind is ResourceEventKind.ADMITTED:
             self._admitted += 1
         else:
@@ -495,6 +513,7 @@ class ResourceStats:
     def summary(self, at_time: float) -> ResourceSummary:
         """Return time-weighted in-use and utilisation metrics at ``at_time``."""
         usage = self._in_use.summary(at_time)
+        utilisation = self._utilisation.summary(at_time)
         capacity = self._capacity
         return ResourceSummary(
             node_id=self._node_id,
@@ -510,8 +529,8 @@ class ResourceStats:
             in_use_min=usage.min,
             in_use_max=usage.max,
             in_use_final=usage.final,
-            utilisation_mean=None if capacity is None else usage.mean / capacity,
-            utilisation_max=None if capacity is None else usage.max / capacity,
+            utilisation_mean=None if capacity is None else utilisation.mean,
+            utilisation_max=None if capacity is None else utilisation.max,
             allocated_time=usage.mean * usage.elapsed,
         )
 
