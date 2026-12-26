@@ -6,6 +6,14 @@ This reference is generated from the Python source with `mkdocstrings`.
 
 ::: gliderx
 
+## Authoring
+
+::: gliderx.authoring
+
+## Message classes
+
+::: gliderx.messages
+
 ## Specification
 
 ::: gliderx.spec

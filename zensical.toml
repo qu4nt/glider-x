@@ -8,6 +8,7 @@ edit_uri = "edit/main/docs/"
 nav = [
   { "Home" = "index.md" },
   { "Roadmap" = "roadmap.md" },
+  { "Python API guide" = "guide/python-api.md" },
   { "Architecture" = [
     { "Overview" = "architecture/index.md" },
     { "Model specification v0.1" = "architecture/model-spec.md" },
