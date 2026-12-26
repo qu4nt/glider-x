@@ -437,20 +437,75 @@ validator used by constraints and available for custom validation.
 
 `gx.Distribution(name, parameters=None, **kwargs)` captures a validated
 distribution specification accepted by `Input.interarrival` and
-`Resource.service_time`. Parameters can be passed as a mapping or keywords:
+`Resource.service_time` (for scalar-valued distributions). Parameters can be
+passed as a mapping or keywords:
 
 ```python
 gx.Distribution("exponential", mean=4.0)
 gx.Distribution("positive_normal", mean=3.8, std_dev=0.8)
 gx.Distribution("uniform_int", {"low": 1, "high": 6})
+gx.Distribution("gamma", shape=2.5, scale=2.0)
+gx.Distribution("weibull", shape=2, scale=1.5)
 ```
 
-Supported names are `uniform`, `uniform_int`, `exponential`, `normal`,
-`positive_normal` (alias `positive_gaussian`), `triangular`, and `bernoulli`.
-`positive_normal` is the legacy positive-only Gaussian (`GAUSS`) sampler and is
-implemented in `gliderx.distributions`; `gliderx.distributions.sample(stream,
-distribution)` and `gliderx.distributions.positive_normal(stream, mean, std_dev)`
-can also be called directly.
+Every distribution is also available as a method on `RandomStream`
+(`ctx.rng`, `ctx.stream(...)`): for example `stream.gamma(shape=2.5, scale=2)`,
+`stream.binomial(trials=10, probability=0.3)`, and
+`stream.multivariate_discrete(outcomes, weights)`. `Distribution.sample(stream)`
+and `gliderx.distributions.sample(stream, distribution)` draw one variate from
+an explicit stream. All samplers are reproducible for a fixed seed/key and are
+fully documented with algorithms and legacy conversions in
+[Seeded random streams](../architecture/random-streams.md).
+
+| Name | Parameters (defaults) | Convention, support, and moments |
+|---|---|---|
+| `uniform` | `low=0.0`, `high=1.0` | Continuous on `[low, high]`. |
+| `uniform_int` | `low`, `high` required; integers | Integers uniformly on inclusive `[low, high]`, at most `2**53` values. |
+| `exponential` | `mean=1.0` | Positive continuous, `mean >= 0`. |
+| `normal` | `mean=0.0`, `std_dev=1.0` | Gaussian with mean and standard deviation; `std_dev >= 0`. |
+| `positive_normal` (alias `positive_gaussian`) | `mean=0.0`, `std_dev=1.0` | Legacy `GAUSS`: Gaussian truncated to `(0, inf)`. |
+| `triangular` | `low`, `mode`, `high` required | Continuous on `[low, high]`; `low <= mode <= high`. |
+| `bernoulli` | `probability` required | Boolean `True` with `probability` in `[0, 1]`. |
+| `erlang` | `shape` required, `scale=1.0` | `shape` positive integer phases, each exponential with mean `scale >= 0`. Mean `shape * scale`, variance `shape * scale**2`. |
+| `gamma` | `shape` required, `scale=1.0` | `shape > 0`, `scale >= 0`. Mean `shape * scale`, variance `shape * scale**2`. |
+| `beta` | `alpha`, `beta` required | `alpha > 0`, `beta > 0`; support `[0, 1]`. Mean `alpha / (alpha + beta)`, variance `alpha * beta / ((alpha + beta)**2 * (alpha + beta + 1))`. |
+| `binomial` | `trials`, `probability` required | `trials` non-negative integer, `probability` in `[0, 1]`; returns integer in `0..trials`. Mean `trials * probability`, variance `trials * probability * (1 - probability)`. |
+| `poisson` | `mean` required | Non-negative integer count; mean and variance both `mean >= 0`. |
+| `lognormal` | `mean`, `std_dev` required | `mean > 0`, `std_dev >= 0`. **Moment parameterization** of the lognormal variable (not log-space `mu`/`sigma`); its mean is `mean` and variance is `std_dev**2`. |
+| `weibull` | `shape` required, `scale=1.0` | `shape > 0`, `scale >= 0`; CDF `1 - exp(-(x / scale) ** shape)` for `x >= 0`. Mean `scale * Gamma(1 + 1 / shape)`. |
+| `multivariate_discrete` | `outcomes`, `weights` required | Returns a tuple outcome weighted by non-negative `weights`; zero-weight outcomes are never selected. |
+
+Parameter conventions are unambiguous by name: `gamma`, `erlang`, and `weibull`
+use shape/scale parameters; `lognormal` uses the mean and standard deviation of
+the variable itself. Invalid definitions raise `AuthoringError` at
+`Distribution` construction and `DistributionParameterError` from direct stream
+calls. Degenerate settings return constants without consuming randomness (for
+example `gamma(shape, 0.0) == 0.0`, `lognormal(mean, 0.0) == mean`,
+`binomial(n, 0) == 0`, `binomial(n, 1) == n`, and `poisson(0) == 0`).
+
+Multivariate discrete distributions and legacy `RAND` frequency tables use
+`outcomes` (equal-dimensional tuples of finite numbers, strings, or booleans)
+and `weights`:
+
+```python
+from gliderx import Distribution, flatten_frequency_table
+from gliderx.kernel import RandomStreams
+
+outcomes, weights = flatten_frequency_table(
+    [
+        [[1, 3], [4, 3], [3, 1]],
+        [[3, 2], [2, 1], [3, 6]],
+    ],
+    [[0.1, 0.4], [2, 5, 10], [15, 18]],
+)
+ship = Distribution("multivariate_discrete", outcomes=outcomes, weights=weights)
+stream = RandomStreams(seed=42).stream("port.ship")
+size_class, weight, length = ship.sample(stream)
+```
+
+`flatten_frequency_table(weights, values)` accepts a rectangular nested table
+or `gx.Array` and one value sequence per dimension (row-major order); legacy
+`RAND`/`VAL_<name>` declarations map to this helper.
 
 ## Curves and frequency functions
 
@@ -740,6 +795,7 @@ distributions, automatic statistics, shared explicit message lists, routing
 placement/copies, scheduled/immediate activation and deactivation, explicit scan
 controls, indexed node collections, typed arrays, integer-backed enumerations,
 parametric/dynamic resource capacities, empirical curves and frequency tables
-in callbacks and portable specifications, results, and the basic CLI. Continuous
+in callbacks and portable specifications, the extended univariate and
+multivariate discrete distributions, results, and the basic CLI. Continuous
 nodes, portable JSON/YAML export of Python models, preemption, ordering, and
 partial resource use arrive in later milestones.

@@ -98,11 +98,21 @@ different parameters, subsequent draws no longer pair. Antithetic mode is a view
 of a key, not a separate key: `stream("x")` and `stream("x", antithetic=True)`
 pair, while `stream("y", antithetic=True)` is an independent stream.
 
-## Base distributions
+Single-uniform inverse-CDF methods (`exponential`, `weibull`, `lognormal`, and
+frequency curves) preserve pairing across draws. Methods that use rejection or
+a variable number of uniform draws (`gamma`, `erlang`, `beta`, `poisson`) use
+the same `1 - u` primitive in the antithetic view, but the two views may
+accept/reject at different iterations and therefore consume different numbers
+of primitives; do not assume continued lockstep pairing after the first such
+draw. `binomial` consumes exactly `trials` primitives on both views, but its
+antithetic pairing is nonlinear (not simply `trials - k` unless
+`probability = 0.5`).
 
-| Method | Domain and meaning |
+## Core distributions
+
+| Method | Parameters and meaning |
 |---|---|
-| `uniform(low=0.0, high=1.0)` | Finite `low <= high`; continuous uniform. |
+| `uniform(low=0.0, high=1.0)` | Finite `low <= high`; continuous uniform on `[low, high]`. |
 | `uniform_int(low, high)` | Integer bounds, `low <= high`, at most `2**53` inclusive values. |
 | `exponential(mean=1.0)` | Finite `mean >= 0`; inverse-CDF exponential. |
 | `normal(mean=0.0, std_dev=1.0)` | Finite mean, `std_dev >= 0`; Gaussian via standard inverse CDF. |
@@ -116,19 +126,93 @@ standard deviation 0 returns the mean, and uniform/triangular with equal
 endpoints return that endpoint. `bernoulli(0)` and `bernoulli(1)` return
 `False` and `True` directly.
 
-These base methods correspond to the legacy `UNIF`, `UNIFI`, `EXPO`, `NORM`,
+These core methods correspond to the legacy `UNIF`, `UNIFI`, `EXPO`, `NORM`,
 `TRIA`, and `BER` families. Legacy `GAUSS` (a positive-only normal variant) is
 provided at the authoring layer in `gliderx.distributions.positive_normal`,
 together with declarative `Distribution` specifications used by Input and
-Resource nodes. Erlang, gamma, beta, binomial, Poisson, lognormal, Weibull, and
-multivariate generation are scheduled for the later distribution-expansion issue
-and are not part of this milestone.
+Resource nodes.
 
-Frequency curves (`gliderx.curves.Curve` with mode `freq`) consume exactly one
-uniform primitive from an explicitly supplied stream and map it through the
+## Extended distributions
+
+Every method below is available on `RandomStream`, as a validated
+`gliderx.distributions.Distribution` name, and through
+`gliderx.distributions.sample(stream, distribution)`. Parameter conventions are
+listed explicitly because legacy manuals and statistical libraries use several
+different Gamma, Beta, and Weibull parameterizations.
+
+| Method / `Distribution` name | Parameters | Result and moments |
+|---|---|---|
+| `erlang(shape, scale=1.0)` | `shape`: positive integer; `scale >= 0` (mean of each exponential phase) | Continuous on `[0, inf)`; sum of `shape` iid exponential(`scale`) phases. Mean `shape * scale`, variance `shape * scale**2`. |
+| `gamma(shape, scale=1.0)` | `shape > 0` finite real; `scale >= 0` | Continuous Gamma with shape `shape` and scale `scale`. Mean `shape * scale`, variance `shape * scale**2`. |
+| `beta(alpha, beta)` | `alpha > 0`, `beta > 0` finite reals | Continuous on `[0, 1]`. Mean `alpha / (alpha + beta)`, variance `alpha * beta / ((alpha + beta)**2 * (alpha + beta + 1))`. |
+| `binomial(trials, probability)` | `trials`: non-negative integer; `probability` in `[0, 1]` | Integer in `0..trials`; mean `trials * probability`, variance `trials * probability * (1 - probability)`. |
+| `poisson(mean)` | `mean >= 0` finite real | Non-negative integer; mean and variance both equal `mean`. |
+| `lognormal(mean, std_dev)` | `mean > 0`, `std_dev >= 0` finite reals | Positive continuous lognormal parameterized by the **moments of the variable**, not log-space `mu`/`sigma`. Mean is `mean`, variance is `std_dev**2`. |
+| `weibull(shape, scale=1.0)` | `shape > 0`, `scale >= 0` finite reals | Continuous on `[0, inf)` with CDF `1 - exp(-(x / scale) ** shape)` for `x >= 0`. Mean `scale * Gamma(1 + 1 / shape)`, variance `scale**2 * (Gamma(1 + 2 / shape) - Gamma(1 + 1 / shape)**2)`. |
+| `multivariate_discrete(outcomes, weights)` | `outcomes`: non-empty equal-dimensional tuples of finite real, string, or boolean values; `weights`: same-length non-negative finite frequencies with positive finite total | Returns one outcome tuple. Outcome probabilities are `weight / sum(weights)`; zero-weight outcomes are never selected. |
+
+Parameter validation and edge behaviour:
+
+- `Distribution` constructors normalize parameters and raise `AuthoringError`;
+  `RandomStream` methods and `sample(stream, distribution)` raise
+  `DistributionParameterError`.
+- `erlang` and `gamma` accept `scale=0` and return `0.0` without consuming
+  randomness; `weibull` with `scale=0` returns `0.0`; `lognormal` with
+  `std_dev=0` returns `mean`; `binomial` with `trials=0`, `probability=0`, or
+  `probability=1` returns `0` or `trials`; `poisson` with `mean=0` returns `0`.
+- `gamma(shape=1, scale)`, `erlang(shape=1, scale)`, and
+  `weibull(shape=1, scale)` all consume the same exponential primitive and equal
+  `exponential(scale)`.
+- `lognormal(mean, std_dev)` converts moment parameters to log-space parameters
+  with `sigma**2 = ln(1 + (std_dev / mean)**2)` and
+  `mu = ln(mean) - sigma**2 / 2`, then samples `exp(normal(mu, sigma))`.
+- `beta` uses Johnk's algorithm when both parameters are at most 1 and a
+  Gamma-ratio algorithm otherwise.
+- `binomial` sums `trials` Bernoulli draws using the stream's uniform primitive;
+  `poisson` uses Knuth's product algorithm in log space so moderate/large means
+  do not underflow at `exp(-mean)`.
+- `gamma` uses Marsaglia-Tsang sampling for shape at least 1 and a
+  `U**(1 / shape)` boost for shape below 1.
+- `weibull` uses inverse-CDF sampling
+  `scale * (-ln(1 - u))**(1 / shape)`.
+- `multivariate_discrete` consumes exactly one uniform primitive and preserves
+  outcome order; duplicate outcomes are rejected.
+
+## Multivariate frequency tables
+
+`gliderx.distributions.flatten_frequency_table(weights, values)` converts a
+legacy rectangular n-dimensional frequency table plus one value sequence per
+dimension into `(outcomes, flat_weights)` suitable for
+`Distribution("multivariate_discrete", outcomes=..., weights=...)`.
+`weights` may be a nested sequence or a `gliderx.Array`; rows are emitted in
+row-major order. Zero-weight cells are retained, and shape mismatches, ragged
+tables, duplicate outcomes, or invalid values/weights raise `AuthoringError`.
+
+```python
+from gliderx import Distribution, flatten_frequency_table
+from gliderx.kernel import RandomStreams
+
+outcomes, weights = flatten_frequency_table(
+    [
+        [[1, 3], [4, 3], [3, 1]],
+        [[3, 2], [2, 1], [3, 6]],
+    ],
+    [[0.1, 0.4], [2, 5, 10], [15, 18]],
+)
+ship = Distribution("multivariate_discrete", outcomes=outcomes, weights=weights)
+draw = ship.sample(RandomStreams(2026).stream("port.ship"))
+```
+
+This is the GLIDER-X equivalent of legacy `RAND(Mul, stream)` with `VAL_Mul`:
+the number of rows of `VAL_Mul` equals the table dimension and each row's active
+length matches that axis size (legacy unused zero-padding cells are omitted).
+Unlike legacy `RAND`, the result is returned directly as a tuple rather than
+written to a global `RANDV_<name>` array.
+
+Frequency curves (`gliderx.curves.Curve` with mode `freq`) also consume exactly
+one uniform primitive from an explicitly supplied stream and map it through
 cumulative weights. Authors choose a named stream with `ctx.stream(purpose)` or
-pass a `RandomStreams` collection and key directly, so frequency draws follow
-the same reproducibility and antithetic guarantees as other variates. See
+pass a `RandomStreams` collection and key directly. See
 [Curves and frequency functions](curves-and-frequencies.md).
 
 ## Reproducibility guarantees
@@ -156,3 +240,14 @@ stream number inside random calls. GLIDER-X replaces that with named keys,
 explicit overrides, and a per-key antithetic view. Historical GLIDER random
 sequences were not specified in the manuals and are not reproduced; GLIDER-X
 defines its own reproducible streams and statistical validation instead.
+
+| Legacy GLIDER | GLIDER-X convention |
+|---|---|
+| `ERLG(mean, order)` | `erlang(shape=order, scale=mean)`. Following the manual's wording, `scale` is the mean of each exponential phase, so the total mean is `order * mean`; if a model intended `mean` as the total mean, pass `scale=mean / order`. |
+| `GAMMA(mean, deviation)` | `gamma(shape, scale)` uses standard shape/scale. Convert legacy moments with `shape = (mean / deviation)**2` and `scale = deviation**2 / mean` (for `deviation > 0`). |
+| `BETA(a, b)` | `beta(alpha=a, beta=b)`; both parameters are positive. |
+| `BIN(n, p)` | `binomial(trials=n, probability=p)`. The manual lists both arguments as integer expressions; GLIDER-X validates the second as a real probability in `[0, 1]`, an intentional correction. |
+| `POISSON(mean)` | `poisson(mean=...)`; returns an integer. |
+| `LOGNORM(mean, deviation)` | `lognormal(mean=..., std_dev=...)`; both are moments of the lognormal variable, not log-space parameters. |
+| `WEIBULL(a, b)` | `weibull(shape=a, scale=b)`; the manual did not define the parameter meanings, so GLIDER-X names the standard shape and scale explicitly. |
+| `RAND(table)` + `VAL_<table>` | `flatten_frequency_table(table, values)` then `multivariate_discrete` or `Distribution("multivariate_discrete", ...)`. |

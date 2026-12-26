@@ -41,3 +41,7 @@ This reference is generated from the Python source with `mkdocstrings`.
 ## Kernel
 
 ::: gliderx.kernel
+
+### Random streams
+
+::: gliderx.kernel.random

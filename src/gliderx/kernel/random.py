@@ -17,9 +17,10 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from enum import IntEnum, StrEnum
 from statistics import NormalDist
-from typing import Final
+from typing import Final, cast
 
 import numpy as np
 from numpy.random import PCG64, Generator, SeedSequence
@@ -69,10 +70,132 @@ def _as_non_negative(value: object, *, label: str) -> float:
     return result
 
 
+def _as_positive(value: object, *, label: str) -> float:
+    result = _as_real(value, label=label)
+    if result <= 0.0:
+        raise DistributionParameterError(f"{label} must be positive, got {value!r}.")
+    return result
+
+
 def _as_bounded_int(value: object, *, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise DistributionParameterError(f"{label} must be an integer, got {value!r}.")
     return value
+
+
+def _as_positive_int(value: object, *, label: str) -> int:
+    result = _as_bounded_int(value, label=label)
+    if result < 1:
+        raise DistributionParameterError(f"{label} must be a positive integer, got {value!r}.")
+    return result
+
+
+def _as_non_negative_int(value: object, *, label: str) -> int:
+    result = _as_bounded_int(value, label=label)
+    if result < 0:
+        raise DistributionParameterError(f"{label} must be a non-negative integer, got {value!r}.")
+    return result
+
+
+type MultivariateScalar = bool | int | float | str
+
+
+def _multivariate_scalar(value: object, *, label: str) -> MultivariateScalar:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, IntEnum):
+        return value
+    if isinstance(value, StrEnum):
+        return value
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise DistributionParameterError(
+                f"{label} must be a finite real number, string, or boolean, got {value!r}."
+            )
+        return 0.0 if not value else float(value)
+    if isinstance(value, str):
+        return str(value)
+    raise DistributionParameterError(
+        f"{label} must be a finite real number, string, or boolean, got {value!r}."
+    )
+
+
+def _iterable_items(value: object, *, label: str) -> list[object]:
+    if isinstance(value, (str, bytes, bytearray, Mapping)) or not isinstance(value, Iterable):
+        raise DistributionParameterError(f"{label} must be an iterable of values.")
+    return list(cast("Iterable[object]", value))
+
+
+def normalize_multivariate_inputs(
+    outcomes: object,
+    weights: object,
+) -> tuple[tuple[tuple[MultivariateScalar, ...], ...], tuple[float, ...]]:
+    """Validate and normalize a multivariate discrete distribution.
+
+    ``outcomes`` is a non-empty iterable of equal-dimensional tuples of scalar
+    values and ``weights`` is a same-length iterable of finite non-negative
+    numbers with a finite positive total. Raises ``DistributionParameterError``
+    on invalid input.
+    """
+    raw_outcomes = _iterable_items(outcomes, label="multivariate outcomes")
+    if not raw_outcomes:
+        raise DistributionParameterError("multivariate outcomes must contain at least one outcome.")
+    normalized_outcomes: list[tuple[MultivariateScalar, ...]] = []
+    seen: set[tuple[MultivariateScalar, ...]] = set()
+    dimension: int | None = None
+    for outcome_index, raw_outcome in enumerate(raw_outcomes):
+        values = _iterable_items(raw_outcome, label=f"multivariate outcome {outcome_index}")
+        if not values:
+            raise DistributionParameterError(
+                f"multivariate outcome {outcome_index} must contain at least one value."
+            )
+        if dimension is None:
+            dimension = len(values)
+        elif len(values) != dimension:
+            raise DistributionParameterError(
+                "multivariate outcomes must all have the same dimension; "
+                f"outcome {outcome_index} has {len(values)} values, expected {dimension}."
+            )
+        normalized = tuple(
+            _multivariate_scalar(item, label=f"multivariate outcome {outcome_index} value")
+            for item in values
+        )
+        if normalized in seen:
+            raise DistributionParameterError(
+                f"multivariate outcome {outcome_index} repeats an earlier outcome {normalized!r}."
+            )
+        seen.add(normalized)
+        normalized_outcomes.append(normalized)
+
+    raw_weights = _iterable_items(weights, label="multivariate weights")
+    if len(raw_weights) != len(normalized_outcomes):
+        raise DistributionParameterError(
+            f"multivariate weights length {len(raw_weights)} does not match "
+            f"outcomes length {len(normalized_outcomes)}."
+        )
+    normalized_weights: list[float] = []
+    total = 0.0
+    for weight_index, raw_weight in enumerate(raw_weights):
+        label = f"multivariate weight {weight_index}"
+        if isinstance(raw_weight, bool) or not isinstance(raw_weight, (int, float)):
+            raise DistributionParameterError(
+                f"{label} must be a non-negative finite real number, got {raw_weight!r}."
+            )
+        weight = float(raw_weight)
+        if not math.isfinite(weight) or weight < 0.0:
+            raise DistributionParameterError(
+                f"{label} must be a non-negative finite real number, got {raw_weight!r}."
+            )
+        normalized_weight = weight if weight else 0.0
+        normalized_weights.append(normalized_weight)
+        total += normalized_weight
+    if not math.isfinite(total) or total <= 0.0:
+        raise DistributionParameterError(
+            f"multivariate weights require a finite total greater than zero, got {total!r}."
+        )
+    return tuple(normalized_outcomes), tuple(normalized_weights)
 
 
 def _derive_seed_sequence(key: str, root_seed: int, override: int | None) -> SeedSequence:
@@ -211,6 +334,186 @@ class RandomStream:
             return True
         return self._next_unit_float() < chance
 
+    def gamma(self, shape: float, scale: float = 1.0) -> float:
+        """Draw a Gamma variate with positive ``shape`` and non-negative ``scale``.
+
+        The distribution has mean ``shape * scale`` and variance
+        ``shape * scale**2``. Sampling uses the Marsaglia-Tsang method.
+        A zero scale returns ``0.0`` without consuming randomness.
+        """
+        resolved_shape = _as_positive(shape, label="gamma shape")
+        resolved_scale = _as_non_negative(scale, label="gamma scale")
+        if resolved_scale == 0.0:
+            return 0.0
+        if resolved_shape == 1.0:
+            return self.exponential(resolved_scale)
+        return self._gamma_unit(resolved_shape) * resolved_scale
+
+    def _gamma_unit(self, shape: float) -> float:
+        if shape < 1.0:
+            boost = self._next_unit_float()
+            return self._gamma_unit(shape + 1.0) * (boost ** (1.0 / shape))
+        d = shape - 1.0 / 3.0
+        c = 1.0 / math.sqrt(9.0 * d)
+        while True:
+            x = self.normal(0.0, 1.0)
+            base = 1.0 + c * x
+            v = base * base * base
+            if v <= 0.0:
+                continue
+            u = self._next_unit_float()
+            if u < 1.0 - 0.0331 * (x**4):
+                return d * v
+            if math.log(u) < 0.5 * x * x + d * (1.0 - v + math.log(v)):
+                return d * v
+
+    def erlang(self, shape: int, scale: float = 1.0) -> float:
+        """Draw an Erlang variate with positive integer ``shape`` and ``scale``.
+
+        This is the sum of ``shape`` independent exponential variates each with
+        mean ``scale``: total mean ``shape * scale`` and variance
+        ``shape * scale**2``. A zero scale returns ``0.0``.
+        """
+        order = _as_positive_int(shape, label="erlang shape")
+        resolved_scale = _as_non_negative(scale, label="erlang scale")
+        if resolved_scale == 0.0:
+            return 0.0
+        if order == 1:
+            return self.exponential(resolved_scale)
+        return self.gamma(float(order), resolved_scale)
+
+    def beta(self, alpha: float, beta: float) -> float:
+        """Draw a Beta variate on ``(0, 1)`` with positive ``alpha`` and ``beta``.
+
+        Mean is ``alpha / (alpha + beta)`` and variance is
+        ``alpha * beta / ((alpha + beta)**2 * (alpha + beta + 1))``.
+        """
+        resolved_alpha = _as_positive(alpha, label="beta alpha")
+        resolved_beta = _as_positive(beta, label="beta beta")
+        if resolved_alpha <= 1.0 and resolved_beta <= 1.0:
+            while True:
+                u = self._next_unit_float()
+                v = self._next_unit_float()
+                log_x = math.log(u) / resolved_alpha
+                log_y = math.log(v) / resolved_beta
+                high = max(log_x, log_y)
+                low = min(log_x, log_y)
+                accepted = True if high < -745.0 else high + math.log1p(math.exp(low - high)) <= 0.0
+                if not accepted:
+                    continue
+                difference = log_y - log_x
+                if difference >= 710.0:
+                    return 0.0
+                if difference <= -710.0:
+                    return 1.0
+                return 1.0 / (1.0 + math.exp(difference))
+        while True:
+            left = self.gamma(resolved_alpha, 1.0)
+            right = self.gamma(resolved_beta, 1.0)
+            total = left + right
+            if total > 0.0 and math.isfinite(total):
+                return left / total
+
+    def binomial(self, trials: int, probability: float) -> int:
+        """Draw a Binomial count from ``trials`` independent Bernoulli trials.
+
+        ``trials`` must be a non-negative integer and ``probability`` must be
+        in ``[0, 1]``. Returns an integer in ``0..trials`` with mean
+        ``trials * probability`` and variance ``trials * probability *
+        (1 - probability)``.
+        """
+        count = _as_non_negative_int(trials, label="binomial trials")
+        chance = _as_real(probability, label="binomial probability")
+        if chance < 0.0 or chance > 1.0:
+            raise DistributionParameterError(
+                f"binomial probability must be between 0 and 1, got {probability!r}."
+            )
+        if count == 0 or chance == 0.0:
+            return 0
+        if chance == 1.0:
+            return count
+        successes = 0
+        draw = self._next_unit_float
+        for _ in range(count):
+            if draw() < chance:
+                successes += 1
+        return successes
+
+    def poisson(self, mean: float) -> int:
+        """Draw a Poisson count with finite non-negative ``mean``.
+
+        Returns an integer with mean and variance both equal to ``mean``.
+        A zero mean returns ``0`` without consuming randomness.
+        """
+        rate = _as_non_negative(mean, label="poisson mean")
+        if rate == 0.0:
+            return 0
+        threshold = -rate
+        log_product = 0.0
+        count = 0
+        while True:
+            log_product += math.log(self._next_unit_float())
+            if log_product <= threshold:
+                return count
+            count += 1
+
+    def lognormal(self, mean: float, std_dev: float) -> float:
+        """Draw a lognormal variate parameterized by its mean and std dev.
+
+        ``mean`` must be finite and strictly positive; ``std_dev`` must be
+        finite and non-negative. These are the moments of the lognormal
+        variable itself, not the log-space normal parameters. A zero standard
+        deviation returns ``mean`` without consuming randomness.
+        """
+        location = _as_positive(mean, label="lognormal mean")
+        deviation = _as_non_negative(std_dev, label="lognormal std_dev")
+        if deviation == 0.0:
+            return location
+        log_ratio = math.log(deviation) - math.log(location)
+        if log_ratio <= 0.0:
+            sigma_squared = math.log1p(math.exp(2.0 * log_ratio))
+        else:
+            sigma_squared = 2.0 * log_ratio + math.log1p(math.exp(-2.0 * log_ratio))
+        sigma = math.sqrt(sigma_squared)
+        mu = math.log(location) - 0.5 * sigma_squared
+        return math.exp(self.normal(mu, sigma))
+
+    def weibull(self, shape: float, scale: float = 1.0) -> float:
+        """Draw a Weibull variate with positive ``shape`` and ``scale``.
+
+        The cumulative distribution is ``1 - exp(-(x / scale) ** shape)`` for
+        ``x >= 0``. Mean is ``scale * Gamma(1 + 1 / shape)``. A zero scale
+        returns ``0.0`` without consuming randomness.
+        """
+        resolved_shape = _as_positive(shape, label="weibull shape")
+        resolved_scale = _as_non_negative(scale, label="weibull scale")
+        if resolved_scale == 0.0:
+            return 0.0
+        unit = self._next_unit_float()
+        return resolved_scale * ((-math.log1p(-unit)) ** (1.0 / resolved_shape))
+
+    def multivariate_discrete(
+        self,
+        outcomes: Iterable[Iterable[object]],
+        weights: Iterable[float],
+    ) -> tuple[object, ...]:
+        """Draw one outcome tuple from a multivariate discrete distribution.
+
+        ``outcomes`` is a sequence of equal-dimensional value tuples and
+        ``weights`` contains corresponding non-negative frequencies/weights.
+        Sampling consumes exactly one uniform primitive and preserves outcome
+        and weight order.
+        """
+        normalized_outcomes, normalized_weights = normalize_multivariate_inputs(outcomes, weights)
+        total = sum(normalized_weights)
+        target = self._next_unit_float() * total
+        cumulative = 0.0
+        for outcome, weight in zip(normalized_outcomes, normalized_weights, strict=True):
+            cumulative += weight
+            if cumulative > target:
+                return cast("tuple[object, ...]", tuple(outcome))
+        return cast("tuple[object, ...]", tuple(normalized_outcomes[-1]))
+
     def __repr__(self) -> str:
         return (
             f"RandomStream(key={self._key!r}, antithetic={self._antithetic}, "
@@ -284,6 +587,8 @@ class RandomStreams:
 
 __all__ = [
     "RNG_ALGORITHM",
+    "MultivariateScalar",
     "RandomStream",
     "RandomStreams",
+    "normalize_multivariate_inputs",
 ]

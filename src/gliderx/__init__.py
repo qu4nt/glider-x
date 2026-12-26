@@ -22,7 +22,7 @@ from gliderx.authoring import (
     SimulationSession,
 )
 from gliderx.curves import Curve
-from gliderx.distributions import Distribution
+from gliderx.distributions import Distribution, flatten_frequency_table
 from gliderx.enums import Enum
 from gliderx.errors import AuthoringError
 from gliderx.kernel.errors import CurveDomainError, CurveError, CurveModeError
@@ -64,6 +64,7 @@ __all__ = [
     "Trajectory",
     "__version__",
     "finite_number",
+    "flatten_frequency_table",
     "parameters",
 ]
 

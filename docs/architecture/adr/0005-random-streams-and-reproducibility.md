@@ -37,7 +37,10 @@ in [Seeded random streams and base distributions](../random-streams.md).
 
 - Uniform primitive: `u = k / 2**53` with `k` drawn from `{1, ..., 2**53 - 1}`.
 - Base variates: continuous/integer uniform, exponential, normal, triangular,
-  and Bernoulli. Remaining legacy distributions are scheduled separately.
+  and Bernoulli.
+- Extended variates: Erlang, gamma, beta, binomial, Poisson, lognormal,
+  Weibull, and multivariate discrete distributions using the same stream
+  primitives and validation rules (issue #20).
 - Regression vectors and antithetic-correlation tests pin the behaviour.
 
 ## Consequences

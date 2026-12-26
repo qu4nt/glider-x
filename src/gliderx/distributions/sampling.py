@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from statistics import NormalDist
 from typing import cast
 
-from gliderx.distributions.spec import Distribution
+from gliderx.distributions.spec import Distribution, DistributionSample
 from gliderx.kernel.errors import DistributionParameterError
 from gliderx.kernel.random import RandomStream
 
@@ -65,7 +66,7 @@ def positive_normal(
 positive_gaussian = positive_normal
 
 
-def sample(stream: RandomStream, distribution: Distribution) -> float | int | bool:
+def sample(stream: RandomStream, distribution: Distribution) -> DistributionSample:
     """Draw one variate for ``distribution`` from ``stream``."""
     parameters = distribution.parameters
     match distribution.name:
@@ -97,6 +98,38 @@ def sample(stream: RandomStream, distribution: Distribution) -> float | int | bo
             )
         case "bernoulli":
             return stream.bernoulli(cast("float", parameters["probability"]))
+        case "erlang":
+            return stream.erlang(
+                cast("int", parameters["shape"]), cast("float", parameters["scale"])
+            )
+        case "gamma":
+            return stream.gamma(
+                cast("float", parameters["shape"]), cast("float", parameters["scale"])
+            )
+        case "beta":
+            return stream.beta(
+                cast("float", parameters["alpha"]), cast("float", parameters["beta"])
+            )
+        case "binomial":
+            return stream.binomial(
+                cast("int", parameters["trials"]),
+                cast("float", parameters["probability"]),
+            )
+        case "poisson":
+            return stream.poisson(cast("float", parameters["mean"]))
+        case "lognormal":
+            return stream.lognormal(
+                cast("float", parameters["mean"]), cast("float", parameters["std_dev"])
+            )
+        case "weibull":
+            return stream.weibull(
+                cast("float", parameters["shape"]), cast("float", parameters["scale"])
+            )
+        case "multivariate_discrete":
+            return stream.multivariate_discrete(
+                cast("Iterable[Iterable[object]]", parameters["outcomes"]),
+                cast("Iterable[float]", parameters["weights"]),
+            )
         case _:  # pragma: no cover - Distribution validates names
             raise DistributionParameterError(f"Unsupported distribution {distribution.name!r}.")
 
