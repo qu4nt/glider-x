@@ -9,3 +9,7 @@ This reference is generated from the Python source with `mkdocstrings`.
 ## Specification
 
 ::: gliderx.spec
+
+## Kernel
+
+::: gliderx.kernel

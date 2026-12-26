@@ -11,6 +11,7 @@ nav = [
   { "Architecture" = [
     { "Overview" = "architecture/index.md" },
     { "Model specification v0.1" = "architecture/model-spec.md" },
+    { "Kernel scheduler and reaction loop" = "architecture/kernel-scheduler.md" },
     { "Glossary" = "architecture/glossary.md" },
     { "Decision records" = "architecture/adr/index.md" },
   ] },
