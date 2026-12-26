@@ -1,5 +1,6 @@
 [project]
 site_name = "GLIDER-X"
+site_url = "https://qu4nt.github.io/glider-x/"
 site_description = "Hybrid discrete-continuous simulation in Python"
 copyright = "Copyright &copy; 2026 qu4nt"
 repo_url = "https://github.com/qu4nt/glider-x"
