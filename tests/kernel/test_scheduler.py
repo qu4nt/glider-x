@@ -440,3 +440,18 @@ def test_event_handle_is_read_only() -> None:
         handle.priority = 5  # type: ignore[misc]
     assert "EventHandle" in repr(handle)
     assert "status='pending'" in repr(handle)
+
+
+def test_batch_count_tracks_processed_timestamp_batches() -> None:
+    scheduler = Scheduler()
+    assert scheduler.batch_count == 0
+    scheduler.schedule(1.0, lambda: None)
+    scheduler.schedule(1.0, lambda: None, priority=1)
+    scheduler.schedule(2.0, lambda: None)
+
+    assert scheduler.step() is True
+    assert scheduler.batch_count == 1
+    assert scheduler.step() is True
+    assert scheduler.batch_count == 2
+    assert scheduler.step() is False
+    assert scheduler.batch_count == 2

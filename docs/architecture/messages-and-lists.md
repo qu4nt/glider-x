@@ -91,9 +91,11 @@ be copied through the factory that created it; using another factory raises
 
 `MessageList(name, kind=ListKind.ENTRY)` models an entry list (`EL_...`) or an
 internal list (`IL_...`). `append` inserts at the end, `prepend` at the front,
-and `insert(index, message, at_time=...)` at a specific position. Messages are
-iterated in list order, and arbitrary removal is performed with the message
-handle itself:
+and `insert(index, message, at_time=...)` at a specific position. Routing with
+`ctx.send(..., position="first" | "last")` uses `prepend` or `append`
+respectively, including for each independent copy in multi-target sends.
+Messages are iterated in list order, and arbitrary removal is performed with the
+message handle itself:
 
 ```python
 from gliderx.kernel import ListKind, MessageList

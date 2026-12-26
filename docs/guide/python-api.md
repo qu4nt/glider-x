@@ -69,7 +69,10 @@ connections.
   target list explicitly removes successors. Targets may be node objects or node
   names in the model.
 - Nodes without an explicit `connect` entry use the next node in declaration
-  order as their default successor. The last unlisted node has no successors.
+  order as their default successor (the GLIDER sequence shorthand). The last
+  unlisted node has no successors. `model.successors(node)` and
+  `model.resolved_connections()` expose resolved names for validation and
+  inspection.
 - `model.activate(node, at=0.0, priority=0, label=None)` records an initial
   activation applied at the start of every run. It applies to `Input`, `Gate`,
   `General`, and `Autonomous` nodes and may be called multiple times.
@@ -122,8 +125,10 @@ Declarative options, including `on_arrival`, cannot be combined with
 ### Line
 
 `gx.Line(name, discipline="fifo", priority_key=None, descending=False,
-entry_list=None, internal_list=None)` moves messages from its entry list
-`EL_<name>` to its internal list `IL_<name>` during scans.
+entry_list=None, internal_list=None, on_receive=None)` moves messages from its
+entry list `EL_<name>` to its internal list `IL_<name>` during scans. An optional
+`on_receive(ctx, message)` hook runs after removal from `EL`; if it routes the
+message with `ctx.send(...)`, the message is not inserted into `IL`.
 
 - `discipline="fifo"` preserves FIFO arrival order (default).
 - `discipline="lifo"` inserts each newly scanned message at the front of the
@@ -224,9 +229,10 @@ general = gx.General(
 ```
 
 - `on_scan(ctx)` runs when the node is marked dirty. Return `None` or `False` to
-  finish; return `True` to request another scan of the node in the same reaction
-  phase (bounded by the reaction guard). Other return values raise
-  `AuthoringError`.
+  finish; return `True` (or call `ctx.restart_scan()`) to request another scan of
+  the node in the same reaction phase (bounded by the reaction guard). Other
+  return values raise `AuthoringError`. Explicit `ctx.stop_scan()`,
+  `ctx.restart_scan()`, and `ctx.once_per_event()` controls are documented below.
 - `on_activate(ctx)` runs on scheduled activation, after which the node is
   marked for scanning.
 - Message-list helpers on `ModelContext` (`list_length`, `list_messages`,
@@ -239,6 +245,87 @@ general = gx.General(
 It has no entry list and cannot receive messages. Its default report behavior
 records `<name>.reported_at` at the current time and calls `ctx.end_simulation()`;
 providing `on_activate(ctx)` replaces that default behavior.
+
+## Routing and message placement
+
+`ctx.send(message, targets=None, *, position="last")` routes a live message:
+
+- `targets=None` uses the source node's resolved successors; a node object or
+  node name targets one destination; an iterable targets several destinations.
+- With multiple destinations, GLIDER-X creates independent copies with new
+  identities and traceable `root_id`/`parent_id`/`copy_index` lineage. The input
+  message is not delivered itself.
+- `position="last"` appends each delivery to the destination entry list
+  (default); `position="first"` prepends it. This replaces legacy
+  `SENDTO(LAST/FIRST, ...)` placement and works with multi-target copies.
+  `Gate`, `Decision`, and `Resource` also accept `position="first" | "last"` in
+  their constructors for automatic outbound routing.
+- Invalid/unknown/empty/duplicate/non-accepting destinations raise
+  `AuthoringError`/`RoutingError` before delivery; invalid `position` values are
+  rejected.
+- Line `on_receive`, Gate route hooks, Decision `on_route`, Exit `on_receive`,
+  Input/Gate/General/Autonomous hooks, and Resource departures all route through
+  the same successor/placement rules.
+
+## Activation and scheduling controls
+
+`model.activate(node, at=..., priority=..., label=...)` registers initial
+activations for Input, Gate, General, and Autonomous nodes. Inside callbacks:
+
+```python
+handle = ctx.schedule_activation(12.0, gate)  # NT / ACT at absolute time
+ctx.inter_activate(5.0)  # IT: schedule current node
+ctx.activate_now(other_node)  # immediate synchronous activation
+cancelled = ctx.deactivate(gate)  # DEACT: cancel pending activations
+handle.cancel()  # explicit EventHandle cancellation
+```
+
+- `schedule_after(delay, node=None)` and `schedule_activation(at, node=None)`
+  schedule future events (next batch at the same time for delay 0) and return a
+  cancellable `EventHandle`.
+- `inter_activate(delay)` schedules the current node's next activation; it is
+  the explicit `IT` equivalent. Declarative Input `interarrival` uses the same
+  scheduling path.
+- `activate_now(node=None)` runs the target activation hook synchronously in the
+  current event batch; the target must be schedulable.
+- `deactivate(node=None)` cancels all pending scheduled activation events for
+  the target and returns the number cancelled. Deactivating the current node in
+  Input `on_arrival` also suppresses the automatic next schedule. Nodes remain
+  attached and can still scan or be scheduled again.
+- Gate state transitions remain explicit per run through `ctx.gate_is_open`,
+  `ctx.set_gate_open`, and `ctx.toggle_gate`, and can be driven periodically by
+  combining an activation callback with `ctx.inter_activate(delay)`.
+
+## Scan controls and once-per-event hooks
+
+Scan-sensitive legacy behaviour maps to explicit typed context operations:
+
+```python
+def scan(ctx: gx.ModelContext) -> None:
+    if ctx.once_per_event("initialize"):
+        ctx.increment_metric("first_pass")
+    if ctx.list_length("buffer") == 0:
+        ctx.stop_scan()  # STOPSCAN: stop now, keep remaining messages
+    if ctx.first_scan:
+        ctx.restart_scan()  # BEGINSCAN: rescan node in next reaction step
+```
+
+- `ctx.stop_scan()` stops the current node scan after the message or hook in
+  progress. Remaining messages stay in their lists. Valid only while scanning;
+  misuse during activation raises `NodeStateError`.
+- `ctx.restart_scan()` marks the node dirty for the next reaction iteration,
+  restarting from the beginning. Runaway restart loops are bounded by the
+  reaction guard (`ReactionLimitError`); misuse during activation raises
+  `NodeStateError`.
+- `ctx.once_per_event(token="default")` returns `True` only on the first call for
+  that node/token in the current scheduler event batch, resetting for each new
+  batch. It is shared by activation and scan hooks in the same event (explicit
+  `DOEVENT` equivalent). Putting code in `on_activate` versus scan hooks
+  expresses legacy `DONODE`.
+- `ctx.is_scanning`, `ctx.scan_number` (1-based node scan count within the event
+  batch), `ctx.first_scan`, and `ctx.reaction_pass` (1-based reaction pass)
+  expose typed scan metadata. Line, Gate, Decision, Resource, Exit, and General
+  loops honour stop/restart controls.
 
 ## Parameters and validation
 
@@ -330,9 +417,15 @@ Every authoring callback receives `ModelContext`:
 | `streams` | The run's `RandomStreams` collection. |
 | `stream(purpose="default", antithetic=False)` | Sub-stream keyed `<node>.<purpose>`. |
 | `create(MessageClass, **fields)` / `create(template)` | Create a live typed message at the current time. |
-| `send(message, targets=None)` | Route a live message using successors or explicit node/node-name targets; returns delivered live views (copies for multiple targets). |
-| `schedule_after(delay, node=None, priority=0, label=None)` | Schedule an activation relative to now; default target is the current node. |
-| `schedule_activation(at, node=None, priority=0, label=None)` | Schedule an activation at absolute simulation time. |
+| `send(message, targets=None, position="last")` | Route a live message using successors or explicit targets; `position="first"` prepends at each destination; returns delivered live views (copies for multiple targets). |
+| `schedule_after(delay, node=None, priority=0, label=None)` | Schedule an activation relative to now; default target is the current node; returns `EventHandle`. |
+| `schedule_activation(at, node=None, priority=0, label=None)` | Schedule an activation at absolute simulation time; returns `EventHandle`. |
+| `inter_activate(delay)` | Schedule this node's next activation after a delay (legacy `IT`); returns `EventHandle`. |
+| `activate_now(node=None)` | Activate a schedulable node immediately and synchronously. |
+| `deactivate(node=None)` | Cancel pending scheduled activations for a node (`DEACT`); returns count. |
+| `is_scanning`, `scan_number`, `first_scan`, `reaction_pass` | Scan-phase metadata for the current callback. |
+| `stop_scan()` / `restart_scan()` | Explicit `STOPSCAN` / `BEGINSCAN` controls valid during scans. |
+| `once_per_event(token="default")` | True once per node/token in the current event batch (`DOEVENT` equivalent). |
 | `stay(duration)` | Declare the service duration once inside a Resource `service_time` callback. |
 | `queue_length(node)` | Current number of messages waiting in a node's entry list (for a Resource, its waiting queue `EL_<name>` excluding messages in service; for a Decision, the total across its per-predecessor lists). |
 | `list_length(list_name)` | Current length of any kernel message list by explicit name. |
@@ -424,6 +517,8 @@ errors.
 
 The current core supports Input, Line, Gate, Decision, Resource, Exit, General,
 and Autonomous nodes, typed messages, callbacks, RNG streams, declarative
-distributions, automatic statistics, shared explicit message lists, results, and
-the basic CLI. Continuous nodes, portable JSON/YAML export of Python models,
-preemption, ordering, and partial resource use arrive in later milestones.
+distributions, automatic statistics, shared explicit message lists, routing
+placement/copies, scheduled/immediate activation and deactivation, explicit scan
+controls, results, and the basic CLI. Continuous nodes, portable JSON/YAML export
+of Python models, preemption, ordering, and partial resource use arrive in later
+milestones.

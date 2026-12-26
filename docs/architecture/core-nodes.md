@@ -30,9 +30,15 @@ only one runtime.
 |---|---|
 | `now`, `clock`, `network`, `node` | Current time, clock, runtime, and executing node. |
 | `create(message_type, payload=None)` | Create a message at the current time. |
-| `send(message, targets=None)` | Route a message using successors (`None`) or explicit targets. |
-| `schedule_activation(at, node_id=None, ...)` | Schedule direct activation at an absolute time. |
-| `schedule_after(delay, node_id=None, ...)` | Schedule direct activation after a delay. |
+| `send(message, targets=None, position="last")` | Route using successors (`None`) or explicit targets; `position` is `"last"` or `"first"` for each destination entry list. |
+| `schedule_activation(at, node_id=None, ...)` | Schedule direct activation at an absolute time (`NT`/`ACT`). |
+| `schedule_after(delay, node_id=None, ...)` | Schedule direct activation after a delay (`IT`/`ACT`). |
+| `inter_activate(delay)` | Schedule this node's next activation after `delay` (legacy `IT`). |
+| `activate_now(node_id=None)` | Activate a schedulable node synchronously in the current event batch. |
+| `deactivate(node_id=None)` | Cancel pending scheduled activations for a node (`DEACT`); returns the number cancelled. |
+| `is_scanning`, `scan_number`, `first_scan`, `reaction_pass` | Scan-phase metadata for the current node/hook. |
+| `stop_scan()` / `restart_scan()` | Explicit typed `STOPSCAN` / `BEGINSCAN` scan controls (valid during scans only). |
+| `once_per_event(token="default")` | Explicit typed `DOEVENT` equivalent: true once per node/token in the current event batch. |
 
 `node_id=None` in the scheduling helpers targets the current node. Nodes with
 `allow_scheduled_activation=True` (Input, Gate, General, and Autonomous) can be
@@ -42,10 +48,11 @@ activated directly. Scheduling Line, Decision, Resource, or Exit nodes raises
 ## Activation, routing, and scanning
 
 Scheduled events invoke Input, Gate, General, and Autonomous hooks. Message
-routing appends to the destination's entry list (or the source-specific list of
-a Decision node) and marks the destination for scanning. After each event batch,
-the scheduler runs the network reaction phase: marked nodes are scanned in
-marking order until no further transitions are produced.
+routing inserts into the destination's entry list (or the source-specific list
+of a Decision node) at the end (default) or front (`position="first"`) and marks
+the destination for scanning. After each event batch, the scheduler runs the
+network reaction phase: marked nodes are scanned in marking order until no
+further transitions are produced.
 
 Messages sent to several destinations are copied before delivery:
 
@@ -60,7 +67,9 @@ A message must be unowned before it can be sent. Targets must accept messages
 into an entry list (Line, Gate, Decision, Resource, Exit, or a General node with
 an explicit entry list; Decision nodes select the list associated with the
 sending predecessor). Unknown, empty, duplicate, or non-accepting targets raise
-`RoutingError`.
+`RoutingError`. `send(..., position="first")` inserts at the front of each
+destination list; the default `"last"` appends. Gate, Decision, and Resource
+nodes accept a constructor `position` for their automatic outbound routing.
 
 Registered entry and internal lists forward `ListEvent`s to observers once per
 unique `MessageList` object. When an entry list receives a message, every node
@@ -72,6 +81,56 @@ Messages delivered while a reaction step is already running mark their target
 for the next iteration. Zero-delay **scheduled events** (including resource
 departures with zero service time and Input self-scheduling) are processed in a
 later event batch at the same simulation time.
+
+## Activation and scheduling controls
+
+Direct scheduled activation is available for nodes with
+`allow_scheduled_activation=True` (Input, Gate, General, and Autonomous).
+`schedule_activation(at, node_id, priority=0, label=None)` and
+`schedule_after(delay, node_id, priority=0, label=None)` return an
+`EventHandle`; `handle.cancel()` is idempotent and cancels a pending event.
+`inter_activate(delay)` schedules the current node after `delay` and is the
+explicit `IT` equivalent.
+
+`activate_now(node_id=None)` runs a schedulable node's activation hook
+synchronously in the current event batch (an immediate activation distinct from
+a zero-delay scheduled event, which runs in a later batch at the same time).
+`deactivate(node_id=None)` cancels all pending direct activation events tracked
+for a node and returns the count; it is the explicit `DEACT` equivalent.
+Deactivating the current node during a declarative Input activation suppresses
+its automatic next-activation schedule. Nodes remain attached, can still scan,
+and may be scheduled again later.
+
+Gate state transitions use `is_open` with `open()`, `close()`, and `toggle()`;
+changing state marks the gate dirty for scanning. In authoring callbacks the
+same operations are available through `ctx.gate_is_open`, `ctx.set_gate_open`,
+and `ctx.toggle_gate`.
+
+## Scan controls and once semantics
+
+The reaction phase exposes explicit typed operations instead of legacy global
+flags:
+
+- `ctx.stop_scan()` stops the current node's scan after the message or hook in
+  progress. It is valid only while scanning; calling it during activation raises
+  `NodeStateError`. Remaining messages stay in their lists for a later scan.
+  Gate's `on_route` returning `False` is an equivalent predicate-style hold.
+- `ctx.restart_scan()` requests scanning the node again from the beginning in
+  the next reaction iteration. It is bounded by `ReactionGuard.max_iterations`
+  (raising `ReactionLimitError` for runaway restart loops) and `NodeStateError`
+  outside scans.
+- `ctx.once_per_event(token="default")` returns `True` only on the first call
+  for that node and token in the current scheduler event batch, resetting for
+  every new batch. This is the explicit `DOEVENT` equivalent and is shared
+  between activation and scan hooks in the same event.
+- `ctx.scan_number`, `ctx.first_scan`, `ctx.is_scanning`, and `ctx.reaction_pass`
+  expose deterministic scan-phase metadata. `DONODE` maps naturally to code in
+  activation hooks versus scanning hooks: activation hooks run only for
+  scheduled/ immediate activations, while scan hooks run during network scans.
+
+Scan loops in Line, Gate, Decision, Resource, Exit, and General stop promptly
+when the stop/restart controls are set. General's `on_scan` return value remains
+supported (`True` requests another scan) and is combined with these controls.
 
 ## InputNode
 
@@ -139,6 +198,10 @@ line = LineNode(
   Existing order is stable for equal keys; `descending=True` orders largest
   first. The key callback may be evaluated for existing `IL` messages on later
   scans, so it should be deterministic for the message payload.
+- An optional `on_receive(ctx, message)` hook runs after the message leaves
+  `EL`. Calling `ctx.send(...)` inside it routes the message out (not into
+  `IL`); otherwise it is inserted according to the configured discipline. This
+  enables explicit routing from Line nodes and first/last target insertion.
 - An empty `EL` makes the scan a no-op. Scan snapshots the entry messages;
   messages arriving during a scan are handled by the next reaction iteration.
 
@@ -345,4 +408,9 @@ network.run(until=4.0)
   never inferred from node types, and General nodes start with no lists.
 - Departure completion is tied to allocation objects and deterministic event
   handles rather than matching exit-time fields in message records.
+- Legacy global scan flags map to explicit context operations: `STOPSCAN` →
+  `ctx.stop_scan()`, `BEGINSCAN` → `ctx.restart_scan()`, `DOEVENT` →
+  `ctx.once_per_event(token)`, and `DONODE` → activation-hook versus
+  scan-hook separation. `IT`, `NT`, `ACT`, and `DEACT` map to `inter_activate`,
+  `schedule_activation`, `schedule_after`/`activate_now`, and `deactivate`.
 - Capacity remains fixed for the lifetime of a Resource node in this milestone.

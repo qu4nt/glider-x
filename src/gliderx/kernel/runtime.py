@@ -12,7 +12,14 @@ from gliderx.kernel.errors import (
     NodeStateError,
     RoutingError,
 )
-from gliderx.kernel.messages import ListEvent, ListEventKind, Message, MessageFactory, MessageList
+from gliderx.kernel.messages import (
+    ListEvent,
+    ListEventKind,
+    Message,
+    MessageFactory,
+    MessageList,
+    RoutingPosition,
+)
 from gliderx.kernel.nodes import InputNode, Node, NodeContext
 from gliderx.kernel.observers import Observation, Observer, ObserverHub
 from gliderx.kernel.reaction import ReactionGuard, ReactionResult
@@ -22,6 +29,14 @@ from gliderx.spec.model import MessageSpec
 
 type ConnectionTargets = str | Iterable[str]
 type ConnectionMap = Mapping[str, ConnectionTargets]
+
+
+def _coerce_routing_position(value: object) -> RoutingPosition:
+    if value == "first":
+        return "first"
+    if value == "last":
+        return "last"
+    raise RoutingError(f"Routing position must be 'first' or 'last', got {value!r}.")
 
 
 def _normalize_connections(
@@ -68,6 +83,7 @@ class NetworkRuntime:
     __slots__ = (
         "_clock",
         "_dirty",
+        "_event_batch",
         "_factory",
         "_hub",
         "_list_consumers",
@@ -75,7 +91,12 @@ class NetworkRuntime:
         "_lists_by_name",
         "_node_order",
         "_nodes_by_id",
+        "_once_seen",
+        "_pending_activations",
         "_predecessors",
+        "_reaction_pass",
+        "_reaction_phase_done",
+        "_scan_counts",
         "_scheduler",
         "_stopped",
         "_successors",
@@ -154,6 +175,12 @@ class NetworkRuntime:
             reaction_guard=reaction_guard,
             trace=trace,
         )
+        self._pending_activations: dict[str, list[EventHandle]] = {}
+        self._event_batch = -1
+        self._once_seen: set[tuple[str, str]] = set()
+        self._scan_counts: dict[str, int] = {}
+        self._reaction_pass = 0
+        self._reaction_phase_done = True
         for node in node_order:
             node._configure_predecessors(  # pyright: ignore[reportPrivateUsage]
                 predecessors[node.id]
@@ -237,6 +264,12 @@ class NetworkRuntime:
         return self._node_order
 
     @property
+    def reaction_pass(self) -> int:
+        """1-based scan pass within the current event batch (0 before scanning)."""
+        self._ensure_event_state()
+        return self._reaction_pass
+
+    @property
     def observers(self) -> tuple[Observer, ...]:
         """Registered observers in dispatch order."""
         return self._hub.observers
@@ -280,16 +313,21 @@ class NetworkRuntime:
 
         Only nodes that allow scheduled activation (Input, Gate, General, and
         Autonomous) are accepted. Line, Decision, Resource, and Exit nodes
-        operate through message arrivals and scans instead.
+        operate through message arrivals and scans instead. Pending activation
+        handles are tracked for :meth:`deactivate`.
         """
         self._require_schedulable(node_id)
         event_label = f"activate:{node_id}" if label is None else label
-        return self._scheduler.schedule(
+        holder, action = self._activation_action(node_id)
+        handle = self._scheduler.schedule(
             at,
-            lambda: self._activate(node_id),
+            action,
             priority=priority,
             label=event_label,
         )
+        holder.append(handle)
+        self._pending_activations.setdefault(node_id, []).append(handle)
+        return handle
 
     def schedule_activation_after(
         self,
@@ -302,12 +340,80 @@ class NetworkRuntime:
         """Schedule a direct node activation ``delay`` units from the clock now."""
         self._require_schedulable(node_id)
         event_label = f"activate:{node_id}" if label is None else label
-        return self._scheduler.schedule_after(
+        holder, action = self._activation_action(node_id)
+        handle = self._scheduler.schedule_after(
             delay,
-            lambda: self._activate(node_id),
+            action,
             priority=priority,
             label=event_label,
         )
+        holder.append(handle)
+        self._pending_activations.setdefault(node_id, []).append(handle)
+        return handle
+
+    def _activation_action(self, node_id: str) -> tuple[list[EventHandle], Callable[[], None]]:
+        holder: list[EventHandle] = []
+
+        def action() -> None:
+            if holder:
+                self._remove_pending_activation(node_id, holder[0])
+            self._activate(node_id)
+
+        return holder, action
+
+    def _remove_pending_activation(self, node_id: str, handle: EventHandle) -> None:
+        handles = self._pending_activations.get(node_id)
+        if handles is None:
+            return
+        try:
+            handles.remove(handle)
+        except ValueError:
+            return
+        if not handles:
+            self._pending_activations.pop(node_id, None)
+
+    def deactivate(self, node_id: str) -> int:
+        """Cancel all pending direct activations for ``node_id`` (legacy ``DEACT``).
+
+        Returns the number of events cancelled. Nodes remain attached and can
+        still scan and receive messages; future activations may be scheduled.
+        """
+        if node_id not in self._nodes_by_id:
+            raise NodeConfigurationError(f"Unknown node {node_id!r}.")
+        handles = self._pending_activations.pop(node_id, [])
+        cancelled = 0
+        for handle in handles:
+            if handle.cancel():
+                cancelled += 1
+        return cancelled
+
+    def activate_now(self, node_id: str) -> None:
+        """Activate a schedulable node immediately in the current event batch.
+
+        The activation hook runs synchronously. Unlike :meth:`schedule_activation`
+        this does not create a future event; hooks that change scan state mark
+        their node dirty for the reaction phase.
+        """
+        self._require_schedulable(node_id)
+        self._ensure_event_state()
+        self._activate(node_id)
+
+    def _ensure_event_state(self) -> None:
+        batch = self._scheduler.batch_count
+        if batch != self._event_batch:
+            self._event_batch = batch
+            self._once_seen.clear()
+            self._scan_counts.clear()
+            self._reaction_pass = 0
+            self._reaction_phase_done = True
+
+    def _once_per_event(self, node_id: str, token: str) -> bool:
+        self._ensure_event_state()
+        key = (node_id, token)
+        if key in self._once_seen:
+            return False
+        self._once_seen.add(key)
+        return True
 
     @property
     def stopped(self) -> bool:
@@ -363,6 +469,7 @@ class NetworkRuntime:
             )
 
     def _activate(self, node_id: str) -> None:
+        self._ensure_event_state()
         node = self._nodes_by_id[node_id]
         node._on_activation(NodeContext(self, node))  # pyright: ignore[reportPrivateUsage]
 
@@ -371,7 +478,10 @@ class NetworkRuntime:
         source: Node,
         message: Message,
         targets: str | Iterable[str] | None,
+        *,
+        position: RoutingPosition = "last",
     ) -> tuple[Message, ...]:
+        resolved_position = _coerce_routing_position(position)
         if targets is None:
             target_nodes = self._successors[source.id]
         elif isinstance(targets, str):
@@ -420,7 +530,10 @@ class NetworkRuntime:
         time = self._clock.now
         for target, item in zip(target_nodes, delivered, strict=True):
             entry_list = target_lists[target.id]
-            entry_list.append(item, at_time=time)
+            if resolved_position == "first":
+                entry_list.prepend(item, at_time=time)
+            else:
+                entry_list.append(item, at_time=time)
             self._dirty[target.id] = None
         return delivered
 
@@ -437,21 +550,35 @@ class NetworkRuntime:
         self._hub.publish(event)
 
     def _reaction_step(self) -> ReactionResult:
+        self._ensure_event_state()
+        if self._reaction_phase_done:
+            self._reaction_pass = 0
+            self._reaction_phase_done = False
         if not self._dirty:
+            self._reaction_phase_done = True
             return ReactionResult(False)
         current = tuple(self._dirty)
         self._dirty.clear()
+        self._reaction_pass += 1
         changed = False
         for index, node_id in enumerate(current):
             node = self._nodes_by_id[node_id]
-            ctx = NodeContext(self, node)
+            scan_number = self._scan_counts.get(node_id, 0) + 1
+            self._scan_counts[node_id] = scan_number
+            ctx = NodeContext(self, node, scan_number=scan_number)
             try:
                 if node._scan(ctx):  # pyright: ignore[reportPrivateUsage]
+                    changed = True
+                if ctx.restart_scan_requested:
+                    self._dirty[node_id] = None
                     changed = True
             except Exception:
                 existing = tuple(self._dirty)
                 self._dirty = {remaining: None for remaining in current[index:]}
                 for pending in existing:
                     self._dirty[pending] = None
+                self._reaction_phase_done = True
                 raise
-        return ReactionResult(changed or bool(self._dirty))
+        changed = changed or bool(self._dirty)
+        self._reaction_phase_done = not changed
+        return ReactionResult(changed)

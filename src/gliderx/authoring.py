@@ -19,7 +19,7 @@ from gliderx.errors import AuthoringError
 from gliderx.kernel import RandomStreams, SimulationResult
 from gliderx.kernel.clock import coerce_time
 from gliderx.kernel.errors import InvalidTimeError
-from gliderx.kernel.messages import ListKind, MessageList
+from gliderx.kernel.messages import ListKind, MessageList, RoutingPosition
 from gliderx.kernel.messages import Message as KernelMessage
 from gliderx.kernel.nodes import (
     AutonomousNode as KernelAutonomousNode,
@@ -99,6 +99,14 @@ def _list_name(value: object, *, label: str) -> str:
             f"got {value!r}."
         )
     return value
+
+
+def _routing_position(value: object) -> RoutingPosition:
+    if value == "first":
+        return "first"
+    if value == "last":
+        return "last"
+    raise AuthoringError(f"Routing position must be 'first' or 'last', got {value!r}.")
 
 
 def _non_negative(value: object, *, label: str) -> float:
@@ -340,7 +348,7 @@ class Input(Node):
             if self._on_arrival is not None:
                 self._on_arrival(ctx, message)
             ctx.send(message)
-            if delay is not None:
+            if delay is not None and not ctx.self_deactivated:
                 ctx.schedule_after(delay)
 
         return KernelInputNode(self.name, on_activate=activate)
@@ -361,6 +369,7 @@ class Line(Node):
         "_discipline",
         "_entry_list_name",
         "_internal_list_name",
+        "_on_receive",
         "_priority_key",
     )
 
@@ -373,6 +382,7 @@ class Line(Node):
         descending: bool = False,
         entry_list: str | None = None,
         internal_list: str | None = None,
+        on_receive: ReceiveHook | None = None,
     ) -> None:
         super().__init__(name)
         if discipline not in ("fifo", "lifo", "priority"):
@@ -410,6 +420,11 @@ class Line(Node):
             raise AuthoringError(
                 f"Line {name!r} entry_list and internal_list must have distinct names."
             )
+        self._on_receive = (
+            cast("ReceiveHook", _callback(on_receive, label=f"Line {name!r} on_receive"))
+            if on_receive is not None
+            else None
+        )
 
     @property
     def discipline(self) -> LineDiscipline:
@@ -452,6 +467,16 @@ class Line(Node):
                 return value
 
             kernel_key = key
+        kernel_receive: Callable[[KernelNodeContext, KernelMessage], None] | None = None
+        if self._on_receive is not None:
+            user_receive = self._on_receive
+
+            def receive(kernel_ctx: KernelNodeContext, kernel_message: KernelMessage) -> None:
+                ctx = session._context(kernel_ctx, self)  # pyright: ignore[reportPrivateUsage]
+                view = session._wrap(kernel_message)  # pyright: ignore[reportPrivateUsage]
+                user_receive(ctx, view)
+
+            kernel_receive = receive
         return KernelLineNode(
             self.name,
             discipline=self._discipline,
@@ -463,6 +488,7 @@ class Line(Node):
             internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
                 self._internal_list_name, kind=ListKind.INTERNAL
             ),
+            on_receive=kernel_receive,
         )
 
 
@@ -477,7 +503,13 @@ class Gate(Node):
     its state during a run.
     """
 
-    __slots__ = ("_entry_list_name", "_initial_is_open", "_on_activate", "_on_route")
+    __slots__ = (
+        "_entry_list_name",
+        "_initial_is_open",
+        "_on_activate",
+        "_on_route",
+        "_position",
+    )
 
     def __init__(
         self,
@@ -487,9 +519,11 @@ class Gate(Node):
         entry_list: str | None = None,
         on_route: GateRouteHook | None = None,
         on_activate: ActivationHook | None = None,
+        position: RoutingPosition = "last",
     ) -> None:
         super().__init__(name)
         self._initial_is_open = _bool_flag(is_open, label=f"Gate {name!r} is_open")
+        self._position: RoutingPosition = _routing_position(position)
         self._entry_list_name = (
             _list_name(f"EL_{name}", label=f"Gate {name!r} entry_list")
             if entry_list is None
@@ -548,6 +582,7 @@ class Gate(Node):
             ),
             on_route=kernel_route,
             on_activate=kernel_activate,
+            position=self._position,
         )
 
 
@@ -566,6 +601,7 @@ class Decision(Node):
         "_entry_list_name",
         "_input_list_names",
         "_on_route",
+        "_position",
         "_selection",
     )
 
@@ -577,6 +613,7 @@ class Decision(Node):
         on_route: DecisionRouteHook | None = None,
         entry_list: str | None = None,
         input_lists: Mapping[Node | str, str] | None = None,
+        position: RoutingPosition = "last",
     ) -> None:
         super().__init__(name)
         if selection not in ("round_robin", "fifo"):
@@ -588,6 +625,7 @@ class Decision(Node):
                 f"Decision {name!r} accepts either entry_list or input_lists, not both."
             )
         self._selection: DecisionSelection = selection
+        self._position: RoutingPosition = _routing_position(position)
         self._entry_list_name = (
             None
             if entry_list is None
@@ -706,6 +744,7 @@ class Decision(Node):
             on_route=kernel_route,
             entry_list=kernel_entry_list,
             input_lists=kernel_input_lists,
+            position=self._position,
         )
 
 
@@ -723,6 +762,7 @@ class Resource(Node):
         "_capacity",
         "_entry_list_name",
         "_internal_list_name",
+        "_position",
         "_service_distribution",
         "_service_time",
     )
@@ -735,9 +775,11 @@ class Resource(Node):
         service_time: ServiceSource = 0.0,
         entry_list: str | None = None,
         internal_list: str | None = None,
+        position: RoutingPosition = "last",
     ) -> None:
         super().__init__(name)
         self._capacity = _positive(capacity, label=f"Resource {name!r} capacity")
+        self._position: RoutingPosition = _routing_position(position)
         self._entry_list_name = (
             _list_name(f"EL_{name}", label=f"Resource {name!r} entry_list")
             if entry_list is None
@@ -816,6 +858,7 @@ class Resource(Node):
                 internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
                     self._internal_list_name, kind=ListKind.INTERNAL
                 ),
+                position=self._position,
             )
 
         service = self._service_time
@@ -830,6 +873,7 @@ class Resource(Node):
                 internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
                     self._internal_list_name, kind=ListKind.INTERNAL
                 ),
+                position=self._position,
             )
 
         user_callback = service
@@ -865,6 +909,7 @@ class Resource(Node):
             internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
                 self._internal_list_name, kind=ListKind.INTERNAL
             ),
+            position=self._position,
         )
 
 
@@ -1165,13 +1210,17 @@ class ModelContext:
         self,
         message: Message,
         targets: Node | str | Iterable[Node | str] | None = None,
+        *,
+        position: RoutingPosition = "last",
     ) -> tuple[Message, ...]:
         """Route ``message`` using successors (``None``) or explicit node targets.
 
         Targets may be authoring node objects or node names. Multiple targets
-        receive independent typed copies. The returned tuple contains the
-        delivered live messages.
+        receive independent typed copies. ``position`` inserts at the end of
+        each entry list (``"last"``, default) or at the front (``"first"``). The
+        returned tuple contains the delivered live messages.
         """
+        resolved_position = _routing_position(position)
         kernel_message = live_kernel_message(message, self._session)
         names: tuple[str, ...] | None
         if targets is None:
@@ -1183,7 +1232,7 @@ class ModelContext:
             if not resolved:
                 raise AuthoringError("ctx.send() requires at least one target or None.")
             names = resolved
-        delivered = self._kernel_ctx.send(kernel_message, names)
+        delivered = self._kernel_ctx.send(kernel_message, names, position=resolved_position)
         return tuple(
             self._session._wrap(kernel_message)  # pyright: ignore[reportPrivateUsage]
             for kernel_message in delivered
@@ -1212,6 +1261,66 @@ class ModelContext:
         """Schedule a node activation at absolute simulation time ``at``."""
         target = self._node.name if node is None else self._resolve_target(node)
         return self._kernel_ctx.schedule_activation(at, target, priority=priority, label=label)
+
+    def inter_activate(self, delay: float) -> EventHandle:
+        """Schedule this node's next activation after ``delay`` (legacy ``IT``)."""
+        return self._kernel_ctx.inter_activate(delay)
+
+    def activate_now(self, node: Node | str | None = None) -> None:
+        """Activate a schedulable node immediately in the current event batch."""
+        target = self._node.name if node is None else self._resolve_target(node)
+        self._kernel_ctx.activate_now(target)
+
+    def deactivate(self, node: Node | str | None = None) -> int:
+        """Cancel pending scheduled activations for a node (legacy ``DEACT``).
+
+        Returns the number of cancelled events. Deactivating the current node
+        also suppresses an implicit Input reschedule from the same activation.
+        """
+        target = self._node.name if node is None else self._resolve_target(node)
+        return self._kernel_ctx.deactivate(target)
+
+    @property
+    def is_scanning(self) -> bool:
+        """Whether the current callback is executing during a node scan."""
+        return self._kernel_ctx.is_scanning
+
+    @property
+    def scan_number(self) -> int:
+        """1-based scan count of the current node in the current event batch."""
+        return self._kernel_ctx.scan_number
+
+    @property
+    def first_scan(self) -> bool:
+        """Whether this is the first scan of the current node in the event batch."""
+        return self._kernel_ctx.first_scan
+
+    @property
+    def reaction_pass(self) -> int:
+        """1-based network scan pass within the current event batch."""
+        return self._kernel_ctx.reaction_pass
+
+    @property
+    def scan_stopped(self) -> bool:
+        """Whether the current scan has been stopped by ``ctx.stop_scan()``."""
+        return self._kernel_ctx.scan_stopped
+
+    @property
+    def self_deactivated(self) -> bool:
+        """Whether the current node was deactivated during this activation."""
+        return self._kernel_ctx.self_deactivated
+
+    def stop_scan(self) -> None:
+        """Stop the current scan after the message/hook in progress (legacy ``STOPSCAN``)."""
+        self._kernel_ctx.stop_scan()
+
+    def restart_scan(self) -> None:
+        """Request another scan from the start after this one (legacy ``BEGINSCAN``)."""
+        self._kernel_ctx.restart_scan()
+
+    def once_per_event(self, token: str = "default") -> bool:
+        """Return ``True`` only once for this node/token in the current event batch."""
+        return self._kernel_ctx.once_per_event(token)
 
     def stay(self, duration: float) -> None:
         """Declare the resource service duration for the message being admitted.
@@ -1538,6 +1647,24 @@ class Model:
         )
         return self
 
+    def resolved_connections(self) -> dict[str, tuple[str, ...]]:
+        """Return resolved successors for every node, including default sequence links."""
+        resolved: dict[str, tuple[str, ...]] = {}
+        for index, node in enumerate(self._nodes_order):
+            explicit = self._connections.get(node.name)
+            if explicit is not None:
+                resolved[node.name] = explicit
+            elif index + 1 < len(self._nodes_order):
+                resolved[node.name] = (self._nodes_order[index + 1].name,)
+            else:
+                resolved[node.name] = ()
+        return resolved
+
+    def successors(self, node: Node | str) -> tuple[str, ...]:
+        """Return resolved successor node names for ``node``."""
+        target = self._resolve_node_ref(node)
+        return self.resolved_connections()[target.name]
+
     def _resolve_node_ref(self, ref: Node | str) -> Node:
         if isinstance(ref, Node):
             node = self._nodes_by_name.get(ref.name)
@@ -1574,14 +1701,7 @@ class Model:
                         f"Connection from {source!r} references unknown node {target!r}."
                     )
         predecessor_counts = {node.name: 0 for node in self._nodes_order}
-        for index, node in enumerate(self._nodes_order):
-            explicit_targets = self._connections.get(node.name)
-            if explicit_targets is not None:
-                targets = explicit_targets
-            elif index + 1 < len(self._nodes_order):
-                targets = (self._nodes_order[index + 1].name,)
-            else:
-                targets = ()
+        for targets in self.resolved_connections().values():
             for target in targets:
                 if target in predecessor_counts:
                     predecessor_counts[target] += 1

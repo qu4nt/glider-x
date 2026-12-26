@@ -12,7 +12,7 @@ import math
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import cast
+from typing import Literal, cast
 
 from gliderx.kernel.clock import coerce_time
 from gliderx.kernel.errors import (
@@ -29,6 +29,7 @@ from gliderx.spec.model import FieldSpec, MessageSpec, SpecScalar, ValueType
 
 type MessageId = int
 type ListEventCallback = Callable[[ListEvent], None]
+type RoutingPosition = Literal["first", "last"]
 
 
 class ListKind(StrEnum):
