@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 
-from gliderx.kernel.clock import SimulationClock
+from gliderx.kernel.clock import SimulationClock, coerce_time
 from gliderx.kernel.errors import (
+    InvalidTimeError,
     MessageOwnershipError,
     NodeConfigurationError,
     NodeStateError,
@@ -70,6 +71,7 @@ class NetworkRuntime:
         "_node_order",
         "_nodes_by_id",
         "_scheduler",
+        "_stopped",
         "_successors",
     )
 
@@ -129,6 +131,7 @@ class NetworkRuntime:
         self._nodes_by_id = nodes_by_id
         self._successors = successors
         self._dirty: dict[str, None] = {}
+        self._stopped = False
         self._hub = ObserverHub(observers)
         self._scheduler = Scheduler(
             clock=self._clock,
@@ -239,13 +242,48 @@ class NetworkRuntime:
             label=event_label,
         )
 
+    @property
+    def stopped(self) -> bool:
+        """Whether simulation has been stopped through :meth:`stop`."""
+        return self._stopped
+
+    def stop(self) -> None:
+        """Request an orderly stop after the current event batch and reaction phase.
+
+        The method is idempotent. A stopped runtime processes no further batches;
+        scheduled events remain pending in its scheduler but are not executed by
+        :meth:`run`.
+        """
+        self._stopped = True
+
     def step(self) -> bool:
-        """Process the next event batch and its reaction phase."""
+        """Process the next event batch and its reaction phase.
+
+        Returns ``False`` when no pending event remains or the network has been
+        stopped.
+        """
+        if self._stopped:
+            return False
         return self._scheduler.step()
 
     def run(self, until: float | None = None) -> int:
-        """Run batches up to ``until`` (inclusive) or until no event remains."""
-        return self._scheduler.run(until)
+        """Run batches up to ``until`` (inclusive), until no event remains, or until stopped."""
+        if self._stopped:
+            return 0
+        limit = coerce_time(until, name="until") if until is not None else None
+        if limit is not None and limit < self._clock.now:
+            raise InvalidTimeError(
+                f"Cannot run until {limit}; the simulation clock is already at {self._clock.now}."
+            )
+        batches = 0
+        while not self._stopped:
+            next_time = self._scheduler.peek_time()
+            if next_time is None or (limit is not None and next_time > limit):
+                break
+            if not self.step():
+                break
+            batches += 1
+        return batches
 
     def _require_schedulable(self, node_id: str) -> None:
         node = self._nodes_by_id.get(node_id)

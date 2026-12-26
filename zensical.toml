@@ -20,7 +20,10 @@ nav = [
     { "Glossary" = "architecture/glossary.md" },
     { "Decision records" = "architecture/adr/index.md" },
   ] },
-  { "Examples" = "examples/catalogue.md" },
+  { "Examples" = [
+    { "Catalogue" = "examples/catalogue.md" },
+    { "Example 1: Simple Teller" = "examples/simple-teller.md" },
+  ] },
   { "API reference" = "reference/index.md" },
   { "Contributing" = "contributing.md" },
   { "License" = "license.md" },

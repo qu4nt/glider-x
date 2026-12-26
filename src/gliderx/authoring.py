@@ -117,6 +117,14 @@ def _priority(value: object) -> int:
     return value
 
 
+def _numeric_metric(value: object, *, label: str) -> int | float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise AuthoringError(f"{label} must be a finite number, got {value!r}.")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise AuthoringError(f"{label} must be a finite number, got {value!r}.")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class _InitialActivation:
     node_name: str
@@ -577,6 +585,75 @@ class ModelContext:
             name, value, time, unit=unit, description=description
         )
 
+    def queue_length(self, node: Node | str) -> int:
+        """Return the number of messages currently waiting in a node's entry list.
+
+        For a Resource node this is its waiting queue (``EL_<name>``), excluding
+        messages already in service. Exit nodes return their entry-list length.
+        """
+        name = self._resolve_target(node)
+        runtime = self._session._runtime  # pyright: ignore[reportPrivateUsage]
+        if runtime is None:
+            raise AuthoringError("Simulation session is closed.")
+        kernel_node = runtime.get_node(name)
+        entry_list = kernel_node.entry_list
+        if entry_list is None:
+            raise AuthoringError(f"Node {name!r} has no entry list.")
+        return len(entry_list)
+
+    def get_metric(self, name: str, default: MetricValue = None) -> MetricValue:
+        """Return a current result metric value, or ``default`` when absent."""
+        builder = self._session._builder  # pyright: ignore[reportPrivateUsage]
+        metric = builder.metric(name)
+        return default if metric is None else metric.value
+
+    def increment_metric(
+        self,
+        name: str,
+        amount: float | int = 1,
+        *,
+        initial: float | int = 0,
+        unit: str | None = None,
+        description: str | None = None,
+    ) -> MetricValue:
+        """Increment a numeric result metric and return its new value.
+
+        Missing metrics start from ``initial``. Existing unit/description values
+        are preserved unless explicitly replaced.
+        """
+        builder = self._session._builder  # pyright: ignore[reportPrivateUsage]
+        existing = builder.metric(name)
+        if existing is None:
+            base: int | float = _numeric_metric(initial, label="Metric initial value")
+            existing_unit: str | None = None
+            existing_description = ""
+        else:
+            if isinstance(existing.value, bool) or not isinstance(existing.value, (int, float)):
+                raise AuthoringError(f"Metric {name!r} is not numeric and cannot be incremented.")
+            base = existing.value
+            existing_unit = existing.unit
+            existing_description = existing.description
+        delta = _numeric_metric(amount, label="Metric increment")
+        new_value = base + delta
+        builder.set_metric(
+            name,
+            new_value,
+            unit=existing_unit if unit is None else unit,
+            description=existing_description if description is None else description,
+        )
+        return new_value
+
+    def end_simulation(self) -> None:
+        """Request an orderly stop of the run after the current batch and scan.
+
+        Pending events later than the stop remain unprocessed. This is the
+        authoring equivalent of ENDSIMUL for a scheduled result/finish node.
+        """
+        runtime = self._session._runtime  # pyright: ignore[reportPrivateUsage]
+        if runtime is None:
+            raise AuthoringError("Simulation session is closed.")
+        runtime.stop()
+
     def _resolve_target(self, target: Node | str) -> str:
         return self._session._resolve_node_name(  # pyright: ignore[reportPrivateUsage]
             target
@@ -941,7 +1018,10 @@ class SimulationSession:
         self._ran = True
         try:
             runtime.run(until=self._until)
-            end_time = self._until if self._until is not None else runtime.now
+            if runtime.stopped:
+                end_time = runtime.now
+            else:
+                end_time = self._until if self._until is not None else runtime.now
             if end_time <= 0.0:
                 raise AuthoringError(
                     "Run ended at simulation time 0; time-weighted metrics require "

@@ -470,3 +470,98 @@ def test_zero_time_run_is_reported_clearly_and_validate_does_not_execute_hooks()
     model3.activate(source3, 0.0)
     with pytest.raises(AuthoringError, match="simulation time 0"):
         model3.run(seed=1)
+
+
+def test_context_helpers_for_queue_length_metrics_and_end_simulation() -> None:
+    received: list[int] = []
+    later_calls: list[str] = []
+    holder: dict[str, gx.Exit] = {}
+
+    def emit(ctx: ModelContext) -> None:
+        assert ctx.queue_length(holder["sink"]) == 0
+        ctx.increment_metric("count", 2, unit="items", description="Number of items")
+        ctx.increment_metric("count", 1)
+        ctx.set_metric("note", "hello")
+        assert ctx.get_metric("count") == 3
+        assert ctx.get_metric("missing", "fallback") == "fallback"
+        ctx.send(ctx.create(Patient, service=1.0))
+        ctx.send(ctx.create(Patient, service=1.0))
+        assert ctx.queue_length("sink") == 2
+
+    def finish(ctx: ModelContext) -> None:
+        ctx.set_metric("finished.at", ctx.now)
+        ctx.end_simulation()
+
+    model = gx.Model("ctx_helpers")
+    source = model.add(gx.Input("source", on_activate=emit))
+    sink = model.add(
+        gx.Exit(
+            "sink",
+            on_receive=lambda ctx, job: received.append(job.id),
+        )
+    )
+    holder["sink"] = sink
+    finisher = model.add(gx.Autonomous("finish", on_activate=finish))
+    later = model.add(gx.Autonomous("later", on_activate=lambda ctx: later_calls.append("later")))
+    model.connect(source, sink).connect(sink).connect(finisher).connect(later)
+    model.activate(source, 0.0)
+    model.activate(finisher, 1.0)
+    model.activate(later, 2.0)
+
+    result = model.run(seed=1, until=5.0)
+
+    assert received == [1, 2]
+    assert later_calls == []
+    assert result.value("count") == 3
+    count_metric = result.metric("count")
+    assert count_metric is not None
+    assert count_metric.unit == "items"
+    assert count_metric.description == "Number of items"
+    assert result.value("note") == "hello"
+    assert result.value("finished.at") == 1.0
+    assert result.value("simulation.end_time") == 1.0
+    assert result.value("exit.sink.count") == 2
+
+
+def test_context_metric_and_queue_length_helpers_validate_errors() -> None:
+    model = gx.Model("helper_errors")
+    source = model.add(
+        gx.Input(
+            "source",
+            on_activate=lambda ctx: ctx.queue_length("observer"),
+        )
+    )
+    observer = model.add(gx.Autonomous("observer"))
+    model.connect(source).connect(observer)
+    model.activate(source, 0.0)
+    with pytest.raises(AuthoringError, match="no entry list"):
+        model.run(seed=1, until=2.0)
+
+    model = gx.Model("increment_errors")
+    source = model.add(
+        gx.Input(
+            "source",
+            on_activate=lambda ctx: (
+                ctx.set_metric("label", "text"),
+                ctx.increment_metric("label"),
+            ),
+        )
+    )
+    observer = model.add(gx.Autonomous("observer"))
+    model.connect(source).connect(observer)
+    model.activate(source, 0.0)
+    with pytest.raises(AuthoringError, match="not numeric"):
+        model.run(seed=1, until=2.0)
+
+    model = gx.Model("increment_value_errors")
+    source = model.add(
+        gx.Input(
+            "source",
+            on_activate=lambda ctx: ctx.increment_metric("count", cast("Any", float("nan"))),
+        )
+    )
+    observer = model.add(gx.Autonomous("observer"))
+    model.connect(source).connect(observer)
+    model.activate(source, 0.0)
+    with pytest.raises(AuthoringError, match="Metric increment"):
+        model.run(seed=1, until=2.0)

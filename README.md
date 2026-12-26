@@ -10,9 +10,12 @@ versioned portable model format, reproducible experiments and scenario
 comparison, a web application for no-code modelling, and optional geospatial and
 AI-agent extensions.
 
-> **Status:** pre-alpha. The repository currently contains the engineering
-> foundation and the initial architecture. The simulation kernel is under
-> development.
+> **Status:** pre-alpha. The M1 walking skeleton is implemented: deterministic
+> event scheduling, typed messages and lists, Input/Resource/Exit/Autonomous
+> nodes, seeded random streams, statistics/observers, the Python authoring API,
+> the `glider-x validate`/`run` CLI, and GLIDER Example 1 (Simple Teller).
+> Further nodes, continuous simulation, and comparison/experiment tooling are
+> under development.
 
 ## Design goals
 
