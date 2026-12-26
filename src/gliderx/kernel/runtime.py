@@ -12,7 +12,8 @@ from gliderx.kernel.errors import (
     RoutingError,
 )
 from gliderx.kernel.messages import Message, MessageFactory
-from gliderx.kernel.nodes import InputNode, Node, NodeContext
+from gliderx.kernel.nodes import InputNode, Node, NodeContext, ResourceNode
+from gliderx.kernel.observers import Observation, Observer, ObserverHub
 from gliderx.kernel.reaction import ReactionGuard, ReactionResult
 from gliderx.kernel.scheduler import EventHandle, Scheduler
 from gliderx.kernel.trace import TraceCallback
@@ -65,6 +66,7 @@ class NetworkRuntime:
         "_clock",
         "_dirty",
         "_factory",
+        "_hub",
         "_node_order",
         "_nodes_by_id",
         "_scheduler",
@@ -80,6 +82,7 @@ class NetworkRuntime:
         clock: SimulationClock | None = None,
         reaction_guard: ReactionGuard | None = None,
         trace: TraceCallback | None = None,
+        observers: Iterable[Observer] = (),
     ) -> None:
         node_order = tuple(nodes)
         if not node_order:
@@ -126,6 +129,7 @@ class NetworkRuntime:
         self._nodes_by_id = nodes_by_id
         self._successors = successors
         self._dirty: dict[str, None] = {}
+        self._hub = ObserverHub(observers)
         self._scheduler = Scheduler(
             clock=self._clock,
             reaction=self._reaction_step,
@@ -134,6 +138,12 @@ class NetworkRuntime:
         )
         for node in node_order:
             node._bind(self)  # pyright: ignore[reportPrivateUsage]
+        for node in node_order:
+            entry_list = node.entry_list
+            if entry_list is not None:
+                entry_list.add_listener(self._hub.publish)
+            if isinstance(node, ResourceNode):
+                node.internal_list.add_listener(self._hub.publish)
 
     @property
     def scheduler(self) -> Scheduler:
@@ -159,6 +169,19 @@ class NetworkRuntime:
     def nodes(self) -> tuple[Node, ...]:
         """Nodes in declaration order."""
         return self._node_order
+
+    @property
+    def observers(self) -> tuple[Observer, ...]:
+        """Registered observers in dispatch order."""
+        return self._hub.observers
+
+    def add_observer(self, observer: Observer) -> None:
+        """Register an observer after network construction."""
+        self._hub.add_observer(observer)
+
+    def remove_observer(self, observer: Observer) -> None:
+        """Unregister an observer."""
+        self._hub.remove_observer(observer)
 
     def get_node(self, node_id: str) -> Node:
         """Look up a node by id and return it.
@@ -303,6 +326,9 @@ class NetworkRuntime:
 
     def _mark_dirty(self, node: Node) -> None:
         self._dirty[node.id] = None
+
+    def _publish(self, event: Observation) -> None:
+        self._hub.publish(event)
 
     def _reaction_step(self) -> ReactionResult:
         if not self._dirty:

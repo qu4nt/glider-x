@@ -137,3 +137,11 @@ class RandomConfigurationError(RandomError):
 
 class DistributionParameterError(RandomError):
     """Raised when a distribution parameter is outside its valid domain."""
+
+
+class StatisticsError(KernelError):
+    """Raised when statistics are misconfigured or cannot be computed."""
+
+
+class ResultError(KernelError):
+    """Raised when a metric, trajectory, or result is invalid."""

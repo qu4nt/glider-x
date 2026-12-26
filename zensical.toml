@@ -15,6 +15,7 @@ nav = [
     { "Messages, identity, and lists" = "architecture/messages-and-lists.md" },
     { "Core node runtime" = "architecture/core-nodes.md" },
     { "Seeded random streams" = "architecture/random-streams.md" },
+    { "Statistics, results, and observers" = "architecture/statistics-results-observers.md" },
     { "Glossary" = "architecture/glossary.md" },
     { "Decision records" = "architecture/adr/index.md" },
   ] },
