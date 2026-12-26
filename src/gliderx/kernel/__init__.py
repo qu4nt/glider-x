@@ -2,6 +2,9 @@
 
 from gliderx.kernel.clock import SimulationClock
 from gliderx.kernel.errors import (
+    CurveDomainError,
+    CurveError,
+    CurveModeError,
     DistributionParameterError,
     DuplicateMessageTypeError,
     ForeignMessageError,
@@ -126,6 +129,9 @@ __all__ = [
     "AutonomousNode",
     "ConnectionMap",
     "ConnectionTargets",
+    "CurveDomainError",
+    "CurveError",
+    "CurveModeError",
     "DecisionNode",
     "DecisionRouteHandler",
     "DecisionSelection",

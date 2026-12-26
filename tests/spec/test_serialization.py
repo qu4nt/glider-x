@@ -11,6 +11,8 @@ import pytest
 
 from gliderx.spec import (
     SPEC_VERSION,
+    CurveMode,
+    CurveSpec,
     ExperimentSpec,
     FieldSpec,
     MessageSpec,
@@ -217,6 +219,7 @@ def test_serialized_shape_contains_expected_sections() -> None:
         "description",
         "messages",
         "parameters",
+        "curves",
         "nodes",
         "connections",
     }
@@ -270,3 +273,91 @@ def test_serialization_preserves_message_and_parameter_defaults() -> None:
     decoded = from_dict(roundtrip_json(to_dict(model)))
 
     assert decoded == model
+
+
+def _model_with_curve(curve: CurveSpec) -> ModelSpec:
+    return replace(make_model(), curves=(curve,))
+
+
+def test_curves_roundtrip_through_json() -> None:
+    curves = (
+        CurveSpec(
+            "arrival_rate",
+            CurveMode.POLYG,
+            ((0, 1), (1.5, 2.5), (3, 2)),
+            description="Piecewise-linear arrival rate.",
+        ),
+        CurveSpec("ship_kind", CurveMode.FREQ, (("freighter", 611), ("tanker", 423))),
+        CurveSpec("exit_class", CurveMode.DISC, ((1, "a"), (2, "b"))),
+        CurveSpec("threshold", CurveMode.STAIR, ((0, 0.0), (10, 1.0))),
+        CurveSpec("repair", CurveMode.SPLINE, ((0, 55.0), (80, 88.0), (90, 90.0))),
+    )
+    model = replace(make_model(), curves=curves)
+    document = to_dict(model)
+
+    curves_document = cast("list[dict[str, object]]", document["curves"])
+    assert set(curves_document[0]) == {"name", "mode", "description", "points"}
+    assert curves_document[0] == {
+        "name": "arrival_rate",
+        "mode": "polyg",
+        "description": "Piecewise-linear arrival rate.",
+        "points": [[0, 1], [1.5, 2.5], [3, 2]],
+    }
+    validate_serialized_types(document)
+
+    decoded = from_dict(roundtrip_json(document))
+    assert isinstance(decoded, ModelSpec)
+    assert decoded == model
+    assert to_dict(decoded) == document
+
+
+def test_from_dict_rejects_malformed_curves() -> None:
+    document = to_dict(make_model())
+    del document["curves"]
+    with pytest.raises(SerializationError, match="missing key"):
+        from_dict(document)
+
+    document = to_dict(_model_with_curve(CurveSpec("rate", CurveMode.POLYG, ((0, 0), (1, 1)))))
+    curves = cast("list[dict[str, object]]", document["curves"])
+    curves[0]["mode"] = "smooth"
+    with pytest.raises(SerializationError, match=r"model\.curves\[0\]\.mode"):
+        from_dict(document)
+
+    document = to_dict(_model_with_curve(CurveSpec("rate", CurveMode.POLYG, ((0, 0), (1, 1)))))
+    curves = cast("list[dict[str, object]]", document["curves"])
+    curves[0]["points"] = [[0, 0, 1]]
+    with pytest.raises(SerializationError, match=r"model\.curves\[0\]\.points\[0\]"):
+        from_dict(document)
+
+    document = to_dict(_model_with_curve(CurveSpec("rate", CurveMode.POLYG, ((0, 0), (1, 1)))))
+    curves = cast("list[dict[str, object]]", document["curves"])
+    curves[0]["points"] = [[True, 1]]
+    with pytest.raises(SerializationError, match="expected a finite real number or string"):
+        from_dict(document)
+
+    document = to_dict(_model_with_curve(CurveSpec("rate", CurveMode.POLYG, ((0, 0), (1, 1)))))
+    curves = cast("list[dict[str, object]]", document["curves"])
+    curves[0]["unexpected"] = True
+    with pytest.raises(SerializationError, match=r"model\.curves\[0\]"):
+        from_dict(document)
+
+    document = to_dict(_model_with_curve(CurveSpec("rate", CurveMode.POLYG, ((0, 0), (1, 1)))))
+    curves = cast("list[dict[str, object]]", document["curves"])
+    curves[0]["points"] = [[0, float("nan")]]
+    with pytest.raises(SerializationError, match="non-finite"):
+        from_dict(document)
+
+    document = to_dict(_model_with_curve(CurveSpec("rate", CurveMode.POLYG, ((0, 0), (1, 1)))))
+    curves = cast("list[dict[str, object]]", document["curves"])
+    curves[0]["points"] = "not a list"
+    with pytest.raises(SerializationError, match="expected a JSON array"):
+        from_dict(document)
+
+
+def test_from_dict_runs_curve_semantic_validation() -> None:
+    document = to_dict(make_model())
+    curves = cast("list[dict[str, object]]", document["curves"])
+    curves.append({"name": "kind", "mode": "freq", "description": "", "points": [["a", -1]]})
+    with pytest.raises(SpecValidationError) as excinfo:
+        from_dict(document)
+    assert any("invalid_curve_points" in str(item) for item in excinfo.value.diagnostics)

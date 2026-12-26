@@ -22,6 +22,9 @@ type SpecScalar = str | int | float | bool | None
 type SpecValue = SpecScalar | tuple[SpecValue, ...]
 """Immutable JSON-compatible value used for configuration and defaults."""
 
+type CurveValue = str | int | float
+"""Scalar argument or value used by a curve specification point."""
+
 
 class NodeKind(StrEnum):
     """Kinds of nodes in a GLIDER-X model network."""
@@ -51,6 +54,16 @@ class ValueType(StrEnum):
     INTEGER = "integer"
     BOOLEAN = "boolean"
     STRING = "string"
+
+
+class CurveMode(StrEnum):
+    """Interpolation or frequency modes for model curves (legacy GFUNCTIONS)."""
+
+    DISC = "disc"
+    STAIR = "stair"
+    POLYG = "polyg"
+    SPLINE = "spline"
+    FREQ = "freq"
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +179,16 @@ class ParameterSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class CurveSpec:
+    """A named empirical or frequency curve (legacy ``GFUNCTIONS``)."""
+
+    name: str
+    mode: CurveMode
+    points: tuple[tuple[CurveValue, CurveValue], ...] = ()
+    description: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class ModelSpec:
     """An immutable, self-contained description of a model network."""
 
@@ -174,9 +197,17 @@ class ModelSpec:
     description: str = ""
     messages: tuple[MessageSpec, ...] = ()
     parameters: tuple[ParameterSpec, ...] = ()
+    curves: tuple[CurveSpec, ...] = ()
     nodes: tuple[NodeSpec, ...] = ()
     connections: tuple[ConnectionSpec, ...] = ()
     schema_version: str = SPEC_VERSION
+
+    def get_curve(self, name: str) -> CurveSpec | None:
+        """Return a curve by name, or ``None`` when absent."""
+        for curve in self.curves:
+            if curve.name == name:
+                return curve
+        return None
 
     def get_node(self, node_id: str) -> NodeSpec | None:
         """Return a node by identifier, or ``None`` when absent."""

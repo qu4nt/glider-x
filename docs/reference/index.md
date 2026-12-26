@@ -18,6 +18,10 @@ This reference is generated from the Python source with `mkdocstrings`.
 
 ::: gliderx.distributions
 
+## Curves and frequency functions
+
+::: gliderx.curves
+
 ## Arrays and enumerations
 
 ::: gliderx.arrays

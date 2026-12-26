@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import FrozenInstanceError, replace
 from typing import Any, cast
 
@@ -11,6 +12,8 @@ from gliderx.spec import (
     MAX_SEED,
     SPEC_VERSION,
     ConnectionSpec,
+    CurveMode,
+    CurveSpec,
     DiagnosticCode,
     ExperimentSpec,
     FieldSpec,
@@ -426,3 +429,149 @@ def test_schema_version_is_checked() -> None:
     assert [(d.code, d.path) for d in experiment_result.errors] == [
         (DiagnosticCode.UNSUPPORTED_SCHEMA_VERSION, "schema_version")
     ]
+
+
+def test_curves_are_inspected_and_validated() -> None:
+    rate = CurveSpec(
+        "arrival_rate",
+        CurveMode.POLYG,
+        ((0, 1.0), (1, 2.0)),
+        description="Piecewise-linear arrival rate.",
+    )
+    vessel = CurveSpec("vessel_kind", CurveMode.FREQ, (("car", 3), ("van", 1)))
+    model = replace(make_model(), curves=(rate, vessel))
+    result = validate_model(model)
+
+    assert result.is_valid
+    assert model.get_curve("arrival_rate") is rate
+    assert model.get_curve("vessel_kind") is vessel
+    assert model.get_curve("missing") is None
+
+
+@pytest.mark.parametrize(
+    ("curve", "path", "code"),
+    [
+        (
+            CurveSpec("Bad-Name", CurveMode.DISC, ((1, 1),)),
+            "curves[0].name",
+            DiagnosticCode.INVALID_IDENTIFIER,
+        ),
+        (
+            CurveSpec("smooth", cast("Any", "smooth"), ((0, 0), (1, 1))),
+            "curves.smooth.mode",
+            DiagnosticCode.INVALID_CURVE_MODE,
+        ),
+        (
+            CurveSpec("empty", CurveMode.DISC, ()),
+            "curves.empty.points",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("list_points", CurveMode.DISC, cast("Any", [[1, 2]])),
+            "curves.list_points.points",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("one_point", CurveMode.POLYG, ((0, 0),)),
+            "curves.one_point.points",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("bad_point", CurveMode.DISC, cast("Any", ((1, 2), [3, 4]))),
+            "curves.bad_point.points[1]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("short_point", CurveMode.DISC, cast("Any", ((1, 2, 3),))),
+            "curves.short_point.points[0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("nonfinite", CurveMode.POLYG, cast("Any", ((0, 0), (math.inf, 1)))),
+            "curves.nonfinite.points[1][0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("bad_argument", CurveMode.POLYG, cast("Any", ((0, 0), ("x", 1)))),
+            "curves.bad_argument.points[1][0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("bad_value", CurveMode.SPLINE, cast("Any", ((0, 0), (1, None)))),
+            "curves.bad_value.points[1][1]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("unsorted", CurveMode.STAIR, ((0, 0), (2, 2), (2, 3))),
+            "curves.unsorted.points[2][0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("bool_argument", CurveMode.DISC, cast("Any", ((True, 1),))),
+            "curves.bool_argument.points[0][0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("bool_value", CurveMode.DISC, cast("Any", ((1, True),))),
+            "curves.bool_value.points[0][1]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("duplicate_argument", CurveMode.DISC, ((1, "a"), (1, "b"))),
+            "curves.duplicate_argument.points[1][0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("negative_weight", CurveMode.FREQ, (("a", -1), ("b", 2))),
+            "curves.negative_weight.points[0][1]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("zero_weight", CurveMode.FREQ, (("a", 0), ("b", 0))),
+            "curves.zero_weight.points",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("bad_weight", CurveMode.FREQ, cast("Any", (("a", math.inf),))),
+            "curves.bad_weight.points[0][1]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("bad_key", CurveMode.FREQ, cast("Any", ((None, 1),))),
+            "curves.bad_key.points[0][0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+        (
+            CurveSpec("float_argument", CurveMode.FREQ, cast("Any", ((math.nan, 1),))),
+            "curves.float_argument.points[0][0]",
+            DiagnosticCode.INVALID_CURVE_POINTS,
+        ),
+    ],
+)
+def test_invalid_curves_report_locations(curve: CurveSpec, path: str, code: DiagnosticCode) -> None:
+    model = replace(make_model(), curves=(curve,))
+    result = validate_model(model)
+
+    matching = [
+        diagnostic
+        for diagnostic in result.errors
+        if diagnostic.code is code and diagnostic.path == path
+    ]
+    assert matching, [(d.code, d.path, d.message) for d in result.errors]
+
+
+def test_duplicate_curve_names_are_reported() -> None:
+    model = replace(
+        make_model(),
+        curves=(
+            CurveSpec("rate", CurveMode.DISC, ((1, "a"),)),
+            CurveSpec("rate", CurveMode.DISC, ((2, "b"),)),
+        ),
+    )
+    result = validate_model(model)
+    duplicates = [
+        diagnostic
+        for diagnostic in result.errors
+        if diagnostic.code is DiagnosticCode.DUPLICATE_CURVE
+    ]
+    assert [diagnostic.path for diagnostic in duplicates] == ["curves[1].name"]

@@ -124,6 +124,13 @@ Resource nodes. Erlang, gamma, beta, binomial, Poisson, lognormal, Weibull, and
 multivariate generation are scheduled for the later distribution-expansion issue
 and are not part of this milestone.
 
+Frequency curves (`gliderx.curves.Curve` with mode `freq`) consume exactly one
+uniform primitive from an explicitly supplied stream and map it through the
+cumulative weights. Authors choose a named stream with `ctx.stream(purpose)` or
+pass a `RandomStreams` collection and key directly, so frequency draws follow
+the same reproducibility and antithetic guarantees as other variates. See
+[Curves and frequency functions](curves-and-frequencies.md).
+
 ## Reproducibility guarantees
 
 A stream's variates are reproducible when the following are held fixed:

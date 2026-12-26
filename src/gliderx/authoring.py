@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Literal, TypeVar, cast, overload
 
 from gliderx.arrays import Array
+from gliderx.curves import Curve
 from gliderx.distributions import Distribution, DistributionSource, coerce_distribution, sample
 from gliderx.errors import AuthoringError
 from gliderx.kernel import RandomStreams, SimulationResult
@@ -65,7 +66,7 @@ from gliderx.messages import (
     live_kernel_message,
     wrap_kernel_message,
 )
-from gliderx.spec.model import MAX_SEED, MessageSpec
+from gliderx.spec.model import MAX_SEED, CurveSpec, MessageSpec
 
 _IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _LIST_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$")
@@ -192,6 +193,10 @@ def _message_class(value: object, *, label: str) -> type[Message]:
     if not isinstance(value, type) or not issubclass(value, Message) or value is Message:
         raise AuthoringError(f"{label} must be a Message subclass.")
     return value
+
+
+def _is_curve_instance(value: object) -> bool:
+    return isinstance(value, Curve)
 
 
 class Node:
@@ -1436,6 +1441,10 @@ class ModelContext:
         key = f"{self._node.name}.{purpose}"
         return self._session._random.stream(key, antithetic=antithetic)  # pyright: ignore[reportPrivateUsage]
 
+    def curve(self, name: str) -> Curve:
+        """Return a named curve attached to the model being run."""
+        return self._session._model.curve(name)  # pyright: ignore[reportPrivateUsage]
+
     def create(self, message: type[MessageT] | MessageT, /, **fields: object) -> MessageT:
         """Create a live typed message in the current run.
 
@@ -1943,6 +1952,7 @@ class Model:
 
     __slots__ = (
         "_connections",
+        "_curves",
         "_description",
         "_groups",
         "_initial_activations",
@@ -1959,6 +1969,7 @@ class Model:
         self._groups: list[tuple[Node, ...]] = []
         self._connections: dict[str, tuple[str, ...]] = {}
         self._initial_activations: list[_InitialActivation] = []
+        self._curves: dict[str, Curve] = {}
 
     @property
     def name(self) -> str:
@@ -1979,6 +1990,85 @@ class Model:
     def connections(self) -> dict[str, tuple[str, ...]]:
         """Explicit outgoing connections by source node name."""
         return dict(self._connections)
+
+    @property
+    def curves(self) -> dict[str, Curve]:
+        """Named curves attached to this model, in declaration order."""
+        return dict(self._curves)
+
+    def get_curve(self, name: str) -> Curve | None:
+        """Return an attached curve by name, or ``None`` when absent."""
+        return self._curves.get(name)
+
+    def curve(self, name: str) -> Curve:
+        """Return an attached curve by name, raising ``AuthoringError`` when absent."""
+        curve = self._curves.get(name)
+        if curve is None:
+            raise AuthoringError(f"Model {self._name!r} has no curve named {name!r}.")
+        return curve
+
+    @overload
+    def add_curve(self, curve: Curve, /, *, name: str | None = None) -> Curve: ...
+
+    @overload
+    def add_curve(self, name: str, curve: Curve, /) -> Curve: ...
+
+    def add_curve(
+        self,
+        curve_or_name: Curve | str,
+        curve: Curve | None = None,
+        /,
+        *,
+        name: str | None = None,
+    ) -> Curve:
+        """Attach a named curve to this model and return the named curve.
+
+        Pass ``add_curve(curve)`` when the curve already has a name (or supply
+        ``name=...``), or ``add_curve(name, curve)`` for an explicit model name.
+        """
+        if isinstance(curve_or_name, str):
+            if curve is None:
+                raise AuthoringError("model.add_curve(name, curve) requires a Curve.")
+            if name is not None:
+                raise AuthoringError(
+                    "Pass the curve name either positionally or as name=..., not both."
+                )
+            resolved_name = _identifier(curve_or_name, label="Curve name")
+            if not _is_curve_instance(curve):
+                raise AuthoringError("model.add_curve() requires a Curve instance.")
+            candidate = curve
+        else:
+            if curve is not None:
+                raise AuthoringError("model.add_curve() received more than one curve.")
+            if not _is_curve_instance(curve_or_name):
+                raise AuthoringError("model.add_curve() requires a Curve instance.")
+            candidate = curve_or_name
+            resolved_name = (
+                _identifier(name, label="Curve name") if name is not None else candidate.name
+            )
+            if resolved_name is None:
+                raise AuthoringError(
+                    f"Curve {candidate.mode.value!r} must have a name before it can be added; "
+                    "set name=... or pass model.add_curve(name, curve)."
+                )
+        if candidate.name is not None and candidate.name != resolved_name:
+            raise AuthoringError(
+                f"Curve is already named {candidate.name!r} and cannot be attached as "
+                f"{resolved_name!r}."
+            )
+        if resolved_name in self._curves:
+            raise AuthoringError(
+                f"Curve name {resolved_name!r} is already used in model {self._name!r}."
+            )
+        named_curve = (
+            candidate if candidate.name == resolved_name else candidate.with_name(resolved_name)
+        )
+        self._curves[resolved_name] = named_curve
+        return named_curve
+
+    def curve_specs(self) -> tuple[CurveSpec, ...]:
+        """Return portable curve specifications in model declaration order."""
+        return tuple(curve.to_spec(curve_name) for curve_name, curve in self._curves.items())
 
     @overload
     def add(self, node: NodeCollection[NodeT], /) -> NodeCollection[NodeT]: ...

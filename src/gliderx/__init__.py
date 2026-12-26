@@ -21,11 +21,14 @@ from gliderx.authoring import (
     Resource,
     SimulationSession,
 )
+from gliderx.curves import Curve
 from gliderx.distributions import Distribution
 from gliderx.enums import Enum
 from gliderx.errors import AuthoringError
+from gliderx.kernel.errors import CurveDomainError, CurveError, CurveModeError
 from gliderx.kernel.results import Metric, MetricValue, SimulationResult, Trajectory
 from gliderx.messages import Message
+from gliderx.spec.model import CurveMode
 from gliderx.utils import finite_number
 from gliderx.validation import NonNegative, Positive, parameters
 
@@ -33,6 +36,11 @@ __all__ = [
     "Array",
     "AuthoringError",
     "Autonomous",
+    "Curve",
+    "CurveDomainError",
+    "CurveError",
+    "CurveMode",
+    "CurveModeError",
     "Decision",
     "Distribution",
     "Enum",

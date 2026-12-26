@@ -67,6 +67,11 @@ connections.
 - `model.add_indexed(prototype, count=..., indexes=..., start=0, name=None)` (or
   `model.add(gx.NodeCollection(...))`) adds a collection of independent indexed
   node instances; see [Indexed node collections](#indexed-node-collections).
+- `model.add_curve(curve, name=None)` or `model.add_curve(name, curve)` attaches
+  a named empirical or frequency curve (`GFUNCTIONS`) to the model; see
+  [Curves and frequency functions](#curves-and-frequency-functions). Inspect
+  attached curves with `model.curves`, `model.curve(name)`, `model.get_curve`,
+  and `model.curve_specs`.
 - `model.connect(source, *targets)` sets explicit successors for a source and
   returns the model for chaining. It may be called once per source. An empty
   target list explicitly removes successors. Targets may be node objects or node
@@ -447,6 +452,75 @@ implemented in `gliderx.distributions`; `gliderx.distributions.sample(stream,
 distribution)` and `gliderx.distributions.positive_normal(stream, mean, std_dev)`
 can also be called directly.
 
+## Curves and frequency functions
+
+`gx.Curve` implements the legacy `GFUNCTIONS` empirical functions and frequency
+tables. A curve is built from `(argument, value)` pairs in one of five modes:
+
+```python
+from gliderx import Curve
+
+rain = Curve.polyg([(0, 23), (31, 24), (59, 23), (81, 37), (111, 42)], name="rain")
+assert rain.evaluate(72) == 23 + (37 - 23) * (72 - 59) / (81 - 59)
+
+tax = Curve.stair([(0, 0), (1000, 5), (3000, 18), (5000, 22), (12000, 35)])
+assert tax(1000) == 5.0
+assert tax(2999) == 5.0
+
+costs = Curve.disc([(1, "small"), (2, "large")])
+assert costs(2) == "large"
+
+curve = Curve.spline([(0, 0), (1, 1), (2, 0)])
+assert curve(0.5) == 0.6875
+
+kind = Curve.freq([("stopping", 75), ("visit", 122), ("transfer", 15)], name="kind")
+```
+
+- Constructors: `Curve(mode, points, name=None)` and `Curve.disc(...)`,
+  `Curve.stair(...)`, `Curve.polyg(...)`, `Curve.spline(...)`,
+  `Curve.freq(...)`. Mode names are case-insensitive; canonical `CurveMode`
+  values are `disc`, `stair`, `polyg`, `spline`, and `freq`.
+- **Boundaries and errors:** `stair`, `polyg`, and `spline` are defined on the
+  inclusive range `[first_argument, last_argument]`; `disc` is defined only at
+  the listed arguments. Evaluating outside the domain raises
+  `gx.CurveDomainError` with no silent extrapolation. `stair` is
+  right-continuous (`xi <= x < xi+1` maps to the value at `xi`) and `spline`
+  uses a natural cubic spline (zero second derivative at both endpoints).
+  `freq` is not evaluable and raises `gx.CurveModeError`; see the
+  [curve architecture reference](../architecture/curves-and-frequencies.md)
+  for the full semantics table.
+- **Frequency sampling:** `kind.sample(stream)` draws one argument value with
+  probability proportional to its non-negative weight, consuming one uniform
+  value from the supplied `RandomStream`. Use a named stream explicitly:
+
+  ```python
+  def sample_kind(ctx):
+      curve = ctx.curve("kind")
+      return curve.sample(ctx.stream("ship_type"))  # key: <node>.ship_type
+  ```
+
+  To sample by an explicit key instead, use
+  `curve.sample(ctx.streams, "harbor.ship_type")`. Sampling is reproducible for
+  a fixed seed and stream key, supports antithetic streams via
+  `sample(streams, key, antithetic=True)`, and never selects a zero-weight
+  outcome. `evaluate()` on a non-`freq` curve supports `curve(x)` call syntax.
+- **Inspection and plotting:** `.points`, `.arguments`, `.values`, `.domain`,
+  and for frequency curves `.weights`, `.probabilities`, and
+  `.cumulative_probabilities` expose validated data. `.plot_data(samples=200)`
+  returns a JSON-friendly mapping with declared points and, for interpolating
+  curves, a sampled `x`/`y` grid over the domain.
+- **Validation:** interpolation modes require at least two finite numeric points
+  with strictly increasing arguments; `disc` and `freq` require unique
+  arguments; `freq` weights must be finite, non-negative, and sum to more than
+  zero. Invalid definitions raise `AuthoringError`. `gx.CurveError`,
+  `gx.CurveDomainError`, and `gx.CurveModeError` are the typed runtime errors.
+- **Model attachment and portable specs:** attach named curves with
+  `model.add_curve(...)`, retrieve them in callbacks with `ctx.curve(name)`, and
+  convert with `curve.to_spec(name, description=...)` /
+  `Curve.from_spec(spec)` for `gliderx.spec.CurveSpec` and
+  `ModelSpec.curves`. Portable serialization stores curves as scalar points
+  (enum members serialize as their integer/string values).
+
 ## Arrays
 
 `gx.Array` provides mutable homogeneous integer-indexed variables with explicit
@@ -559,6 +633,7 @@ Every authoring callback receives `ModelContext`:
 | `rng` | Default `RandomStream` keyed by the current node name. |
 | `streams` | The run's `RandomStreams` collection. |
 | `stream(purpose="default", antithetic=False)` | Sub-stream keyed `<node>.<purpose>`. |
+| `curve(name)` | Return a named curve attached to the model for evaluation or frequency sampling. |
 | `create(MessageClass, **fields)` / `create(template)` | Create a live typed message at the current time. |
 | `send(message, targets=None, position="last")` | Route a live message using successors or explicit targets; `position="first"` prepends at each destination; returns delivered live views (copies for multiple targets). |
 | `schedule_after(delay, node=None, priority=0, label=None)` | Schedule an activation relative to now; default target is the current node; returns `EventHandle`. |
@@ -664,6 +739,7 @@ and Autonomous nodes, typed messages, callbacks, RNG streams, declarative
 distributions, automatic statistics, shared explicit message lists, routing
 placement/copies, scheduled/immediate activation and deactivation, explicit scan
 controls, indexed node collections, typed arrays, integer-backed enumerations,
-parametric/dynamic resource capacities, results, and the basic CLI. Continuous
+parametric/dynamic resource capacities, empirical curves and frequency tables
+in callbacks and portable specifications, results, and the basic CLI. Continuous
 nodes, portable JSON/YAML export of Python models, preemption, ordering, and
 partial resource use arrive in later milestones.
