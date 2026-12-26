@@ -14,6 +14,7 @@ nav = [
     { "Kernel scheduler and reaction loop" = "architecture/kernel-scheduler.md" },
     { "Messages, identity, and lists" = "architecture/messages-and-lists.md" },
     { "Core node runtime" = "architecture/core-nodes.md" },
+    { "Seeded random streams" = "architecture/random-streams.md" },
     { "Glossary" = "architecture/glossary.md" },
     { "Decision records" = "architecture/adr/index.md" },
   ] },

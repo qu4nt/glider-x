@@ -121,3 +121,19 @@ class RoutingError(NodeError):
 
 class NodeStateError(NodeError):
     """Raised when an operation is invalid for a node's current role or state."""
+
+
+class RandomError(KernelError):
+    """Base class for random-stream and distribution errors."""
+
+
+class StreamKeyError(RandomError):
+    """Raised when a random stream key is not a valid dotted identifier."""
+
+
+class RandomConfigurationError(RandomError):
+    """Raised for invalid seeds or random-source configuration."""
+
+
+class DistributionParameterError(RandomError):
+    """Raised when a distribution parameter is outside its valid domain."""

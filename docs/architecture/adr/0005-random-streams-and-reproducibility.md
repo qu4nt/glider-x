@@ -1,7 +1,7 @@
 # ADR-0005: Random streams and reproducibility
 
-- Status: Proposed
-- Date: 2026-12-25
+- Status: Accepted
+- Date: 2026-12-26
 
 ## Context
 
@@ -15,27 +15,37 @@ specified in the manuals, so exact historical sequences cannot be expected.
 
 - Randomness comes from engine-owned, seeded streams. A run never uses the
   process-global `random` or NumPy global state.
-- Each stream is addressed by a stable key derived from a component/use
-  identity and a replication. Keying allows common random numbers across related
-  scenarios when component identities match.
-- A scenario seed policy derives streams deterministically. Explicit stream
-  seeds and antithetic streams can be declared for models such as GLIDER
-  Example 17.
-- The engine records the seed policy, resolved stream seeds, RNG algorithm, and
-  engine version in the run manifest.
-- Reproducibility is guaranteed for the same model specification, experiment,
-  seeds, engine version, and relevant dependency versions. Statistical
-  equivalence, not bit-for-bit parity with legacy GLIDER output, is the
-  acceptance target for stochastic examples.
+- Streams are addressed by stable dotted keys derived from component/use
+  identity. Seed sequences are derived from the root seed and a SHA-256 digest
+  of the key, not from stream creation order, so streams for different keys do
+  not perturb each other.
+- A normal and an antithetic view of the same key share the same seed sequence
+  and consume the same uniform primitives; the antithetic view uses `1 - u`.
+- Per-stream seed overrides are configured by key. An overridden key uses
+  `SeedSequence(override_seed)` directly instead of the root/key derivation.
+- The generator is NumPy PCG64 with a local `Generator`, identified as
+  `"pcg64"`. Reproducibility is guaranteed for the same model specification,
+  experiment, seeds, engine version, and relevant dependency versions.
+- Statistical equivalence, not bit-for-bit parity with legacy GLIDER output, is
+  the acceptance target for stochastic examples.
 
-The exact generator construction and stream-derivation scheme are finalised in
-Milestone M1 and documented here before 0.1.0.
+## Implementation
+
+`RandomStreams` and `RandomStream` in `gliderx.kernel` implement this decision.
+The full keying, uniform-grid, antithetic, and distribution rules are documented
+in [Seeded random streams and base distributions](../random-streams.md).
+
+- Uniform primitive: `u = k / 2**53` with `k` drawn from `{1, ..., 2**53 - 1}`.
+- Base variates: continuous/integer uniform, exponential, normal, triangular,
+  and Bernoulli. Remaining legacy distributions are scheduled separately.
+- Regression vectors and antithetic-correlation tests pin the behaviour.
 
 ## Consequences
 
-- Adding an unrelated component with its own key does not perturb existing
-  streams.
+- Adding an unrelated stream key does not perturb existing streams.
 - Replications and comparison runs can be parallelised without losing
   determinism.
 - RNG details are part of the public reproducibility contract and require
   regression tests.
+- Changing the generator, seed derivation, or uniform primitive requires an
+  explicit compatibility decision and updated regression vectors.
