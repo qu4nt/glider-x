@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TypeVar, cast
 
+from gliderx.distributions import Distribution, DistributionSource, coerce_distribution, sample
 from gliderx.errors import AuthoringError
 from gliderx.kernel import RandomStreams, SimulationResult
 from gliderx.kernel.clock import coerce_time
@@ -58,9 +59,10 @@ NodeT = TypeVar("NodeT", bound="Node")
 
 type ActivationHook = Callable[[ModelContext], None]
 type ReceiveHook = Callable[[ModelContext, Message], None]
-type InterarrivalSource = float | Callable[[ModelContext], float]
+type ArrivalHook = Callable[[ModelContext, Message], None]
+type InterarrivalSource = float | DistributionSource | Callable[[ModelContext], float]
 type PayloadSource = Mapping[str, object] | Message | Callable[[ModelContext], object]
-type ServiceSource = float | Callable[[ModelContext, Message], object]
+type ServiceSource = float | DistributionSource | Callable[[ModelContext, Message], object]
 
 
 def _identifier(value: object, *, label: str) -> str:
@@ -166,12 +168,16 @@ class Node:
 class Input(Node):
     """A scheduled message source.
 
-    Declarative mode requires ``message=MessageSubclass`` and may provide a
-    static template/mapping or callable ``payload(ctx)`` and an ``interarrival``
-    duration or callable. Hook mode uses ``on_activate(ctx)`` for full control.
+    Declarative mode (the default behavior) requires ``message=MessageSubclass``
+    and may provide a static template/mapping or callable ``payload(ctx)`` and
+    an ``interarrival`` duration, distribution, or callable. Each activation
+    counts ``<name>.generated``, creates and routes a message, and schedules the
+    next activation. An optional ``on_arrival(ctx, message)`` callback observes
+    or updates each generated message before routing. Hook mode uses
+    ``on_activate(ctx)`` for full control.
     """
 
-    __slots__ = ("_interarrival", "_message", "_on_activate", "_payload")
+    __slots__ = ("_interarrival", "_message", "_on_activate", "_on_arrival", "_payload")
 
     def __init__(
         self,
@@ -180,6 +186,7 @@ class Input(Node):
         message: type[Message] | None = None,
         payload: PayloadSource | None = None,
         interarrival: InterarrivalSource | None = None,
+        on_arrival: ArrivalHook | None = None,
         on_activate: ActivationHook | None = None,
     ) -> None:
         super().__init__(name)
@@ -187,14 +194,20 @@ class Input(Node):
             handler = cast(
                 "ActivationHook", _callback(on_activate, label=f"Input {name!r} on_activate")
             )
-            if message is not None or payload is not None or interarrival is not None:
+            if (
+                message is not None
+                or payload is not None
+                or interarrival is not None
+                or on_arrival is not None
+            ):
                 raise AuthoringError(
                     f"Input {name!r} accepts either on_activate or declarative "
-                    "message/payload/interarrival options, not both."
+                    "message/payload/interarrival/on_arrival options, not both."
                 )
             self._message: type[Message] | None = None
             self._payload: PayloadSource | None = None
             self._interarrival: InterarrivalSource | None = None
+            self._on_arrival: ArrivalHook | None = None
             self._on_activate: ActivationHook | None = handler
             return
 
@@ -238,6 +251,10 @@ class Input(Node):
                 "Callable[[ModelContext], float]",
                 _callback(interarrival, label=f"Input {name!r} interarrival"),
             )
+        elif isinstance(interarrival, (Distribution, str, tuple)):
+            validated_interarrival = coerce_distribution(
+                interarrival, label=f"Input {name!r} interarrival"
+            )
         else:
             validated_interarrival = _non_negative(
                 interarrival, label=f"Input {name!r} interarrival"
@@ -245,6 +262,14 @@ class Input(Node):
         self._message = message_cls
         self._payload = validated_payload
         self._interarrival = validated_interarrival
+        self._on_arrival = (
+            cast(
+                "ArrivalHook",
+                _callback(on_arrival, label=f"Input {name!r} on_arrival"),
+            )
+            if on_arrival is not None
+            else None
+        )
         self._on_activate = None
 
     @property
@@ -266,12 +291,21 @@ class Input(Node):
             )
             delay: float | None = None
             if self._interarrival is not None:
-                if callable(self._interarrival):
-                    raw_delay: object = self._interarrival(ctx)
+                if isinstance(self._interarrival, Distribution):
+                    raw_delay: object = sample(ctx.rng, self._interarrival)
+                    delay = _non_negative(raw_delay, label=f"Input {self.name!r} interarrival")
+                elif callable(self._interarrival):
+                    raw_delay = self._interarrival(ctx)
                     delay = _non_negative(raw_delay, label=f"Input {self.name!r} interarrival")
                 else:
-                    delay = self._interarrival
+                    delay = cast("float", self._interarrival)
             message = ctx.create(template)
+            ctx.increment_metric(
+                f"{self.name}.generated",
+                description=f"Messages generated by Input node {self.name!r}.",
+            )
+            if self._on_arrival is not None:
+                self._on_arrival(ctx, message)
             ctx.send(message)
             if delay is not None:
                 ctx.schedule_after(delay)
@@ -282,12 +316,14 @@ class Input(Node):
 class Resource(Node):
     """A capacity-constrained resource node.
 
-    ``service_time`` is either a fixed non-negative duration or a callback
-    ``(ctx, message)``. The callback may return a duration or call
+    ``service_time`` may be a fixed non-negative duration, a declarative
+    :class:`~gliderx.distributions.Distribution` (the default service behavior
+    samples it from the resource's RNG stream), or a callback
+    ``(ctx, message)``. A callback may return a duration or call
     ``ctx.stay(duration)``; it must do exactly one of the two.
     """
 
-    __slots__ = ("_capacity", "_service_time")
+    __slots__ = ("_capacity", "_service_distribution", "_service_time")
 
     def __init__(
         self,
@@ -298,11 +334,18 @@ class Resource(Node):
     ) -> None:
         super().__init__(name)
         self._capacity = _positive(capacity, label=f"Resource {name!r} capacity")
+        self._service_distribution: Distribution | None = None
+        self._service_time: float | Callable[[ModelContext, Message], object] | None
         if callable(service_time):
-            self._service_time: ServiceSource = cast(
+            self._service_time = cast(
                 "Callable[[ModelContext, Message], object]",
                 _callback(service_time, label=f"Resource {name!r} service_time"),
             )
+        elif isinstance(service_time, (Distribution, str, tuple)):
+            self._service_distribution = coerce_distribution(
+                service_time, label=f"Resource {name!r} service_time"
+            )
+            self._service_time = None
         else:
             self._service_time = _non_negative(
                 service_time, label=f"Resource {name!r} service_time"
@@ -314,6 +357,27 @@ class Resource(Node):
         return self._capacity
 
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
+        distribution = self._service_distribution
+        if distribution is not None:
+
+            def kernel_distribution_service(
+                kernel_ctx: KernelNodeContext, kernel_message: KernelMessage
+            ) -> float:
+                del kernel_message
+                ctx = session._context(  # pyright: ignore[reportPrivateUsage]
+                    kernel_ctx, self
+                )
+                return _non_negative(
+                    sample(ctx.rng, distribution),
+                    label=f"Resource {self.name!r} service_time",
+                )
+
+            return KernelResourceNode(
+                self.name,
+                capacity=self._capacity,
+                service_time=kernel_distribution_service,
+            )
+
         service = self._service_time
         if not callable(service):
             return KernelResourceNode(
@@ -373,7 +437,12 @@ class Exit(Node):
 
 
 class Autonomous(Node):
-    """A node that executes only on scheduled activations."""
+    """A node that executes only on scheduled activations.
+
+    The default activation behavior is a report/stop action: it records
+    ``<name>.reported_at`` and requests an orderly simulation stop. Provide
+    ``on_activate(ctx)`` to replace the default behavior.
+    """
 
     __slots__ = ("_on_activate",)
 
@@ -390,7 +459,20 @@ class Autonomous(Node):
 
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
         if self._on_activate is None:
-            return KernelAutonomousNode(self.name)
+
+            def report(kernel_ctx: KernelNodeContext) -> None:
+                ctx = session._context(  # pyright: ignore[reportPrivateUsage]
+                    kernel_ctx, self
+                )
+                ctx.set_metric(
+                    f"{self.name}.reported_at",
+                    ctx.now,
+                    unit="time",
+                    description=f"Time at which Autonomous node {self.name!r} ran.",
+                )
+                ctx.end_simulation()
+
+            return KernelAutonomousNode(self.name, on_activate=report)
         user_callback = self._on_activate
 
         def activate(kernel_ctx: KernelNodeContext) -> None:

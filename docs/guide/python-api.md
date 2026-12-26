@@ -7,29 +7,39 @@ returns an immutable `SimulationResult`.
 ## Quick start: Simple Teller
 
 ```python
+from typing import Annotated
+
 import gliderx as gx
 
 
-class Patient(gx.Message):
-    service: float
-    priority: int = 1
+class Customer(gx.Message):
+    pass
 
 
+@gx.parameters
+class TellerParameters:
+    mean_interarrival: Annotated[float, gx.Positive()] = 4.0
+    mean_service: Annotated[float, gx.Positive()] = 3.8
+    service_sd: Annotated[float, gx.NonNegative()] = 0.8
+
+
+params = TellerParameters()
 model = gx.Model("simple_teller")
 
 arrivals = model.add(
     gx.Input(
         "arrivals",
-        message=Patient,
-        payload=lambda ctx: Patient(service=ctx.rng.normal(3.8, 0.8)),
-        interarrival=lambda ctx: ctx.rng.exponential(4.0),
+        message=Customer,
+        interarrival=gx.Distribution("exponential", mean=params.mean_interarrival),
     )
 )
 model.add(
     gx.Resource(
         "teller",
         capacity=1,
-        service_time=lambda ctx, patient: patient.service,
+        service_time=gx.Distribution(
+            "positive_normal", mean=params.mean_service, std_dev=params.service_sd
+        ),
     )
 )
 model.add(gx.Exit("sink"))
@@ -39,10 +49,12 @@ result = model.run(seed=42, until=1000.0)
 print(result.format_text(title="Simple Teller"))
 ```
 
-With default successor wiring, `arrivals -> teller -> sink` requires no explicit
-`connect` calls. The result includes automatically collected metrics for the
-resource's entry and internal lists, resource utilisation, and exit sojourn
-statistics.
+Input and Resource provide default activation/service behavior when given
+distribution specifications, and `@gx.parameters` generates validation for
+scenario parameters. With default successor wiring, `arrivals -> teller -> sink`
+requires no explicit `connect` calls. The result includes automatically collected
+metrics for the resource's entry and internal lists, resource utilisation, and
+exit sojourn statistics.
 
 ## Defining models
 
@@ -71,33 +83,42 @@ unknown connection targets, duplicate connections, or invalid run settings.
 
 ### Input
 
-Declarative mode:
+Declarative mode (the default behavior):
 
 ```python
 gx.Input(
     "arrivals",
     message=Patient,
     payload=Patient(service=2.0),  # template, mapping, callable, or None
-    interarrival=lambda ctx: ctx.rng.exponential(4.0),  # number, callable, or None
+    interarrival=gx.Distribution("exponential", mean=4.0),
+    # Also accepted: 4.0, ("exponential", {"mean": 4.0}), "exponential",
+    # or callback ctx -> float.
+    on_arrival=lambda ctx, patient: None,  # optional extension hook
 )
 ```
 
 On each activation the Input resolves the payload, resolves the interarrival,
-creates a live typed message at the current time, sends it through its resolved
-successors, and schedules its next activation. The payload may be a message
-template, a mapping of field values, a callable returning either, or `None` when
-all fields have defaults. Static payloads are validated at construction. A
-missing interarrival executes the Input once per scheduled activation.
+creates a live typed message at the current time, increments
+`<name>.generated`, calls `on_arrival(ctx, message)` if supplied, sends the
+message through its resolved successors, and schedules its next activation. The
+payload may be a message template, a mapping of field values, a callable
+returning either, or `None` when all fields have defaults. Static payloads are
+validated at construction. A missing interarrival executes the Input once per
+scheduled activation.
 
 Hook mode, `gx.Input("name", on_activate=handler)`, gives full control to
-`handler(ctx)`. Declarative options cannot be combined with `on_activate`.
+`handler(ctx)` and does not run the default generation/counting behavior.
+Declarative options, including `on_arrival`, cannot be combined with
+`on_activate`.
 
 ### Resource
 
 `gx.Resource(name, capacity=1.0, service_time=0.0)` validates capacity as a
-positive finite number and service time as a non-negative finite number or
-callback. In a callback `(ctx, message)` you may either return the duration or
-call `ctx.stay(duration)`; doing both or neither is an `AuthoringError`.
+positive finite number and service time as a non-negative finite number,
+declarative `Distribution`, or callback. When given a distribution, the default
+serve behavior samples it from the resource's node-keyed RNG stream. In a
+callback `(ctx, message)` you may either return the duration or call
+`ctx.stay(duration)`; doing both or neither is an `AuthoringError`.
 
 Messages wait in `EL_<name>`, are admitted while capacity remains, occupy
 `IL_<name>`, and depart deterministically while releasing capacity. See
@@ -114,7 +135,53 @@ messages; otherwise the current message is dropped after the callback.
 
 `gx.Autonomous(name, on_activate=None)` runs only when explicitly activated by
 `model.activate(...)` or `ctx.schedule_after(...)` / `ctx.schedule_activation(...)`.
-It has no entry list and cannot receive messages.
+It has no entry list and cannot receive messages. Its default report behavior
+records `<name>.reported_at` at the current time and calls `ctx.end_simulation()`;
+providing `on_activate(ctx)` replaces that default behavior.
+
+## Parameters and validation
+
+`@gx.parameters` turns an annotated class into an immutable, slotted dataclass
+whose generated `__post_init__` enforces `typing.Annotated` constraints before
+running any existing `__post_init__`:
+
+```python
+from typing import Annotated
+
+import gliderx as gx
+
+
+@gx.parameters
+class Scenario:
+    mean: Annotated[float, gx.Positive()] = 4.0
+    spread: Annotated[float, gx.NonNegative()] = 0.8
+```
+
+`gx.Positive()` requires a finite number strictly greater than zero;
+`gx.NonNegative()` requires a finite non-negative number. Booleans, NaN, and
+infinities are rejected with `AuthoringError`; valid ints are normalised to
+floats. Use `@gx.parameters(frozen=False, slots=False)` to opt out of either
+dataclass default. `gliderx.utils.finite_number` is the shared finite-number
+validator used by constraints and available for custom validation.
+
+## Distributions
+
+`gx.Distribution(name, parameters=None, **kwargs)` captures a validated
+distribution specification accepted by `Input.interarrival` and
+`Resource.service_time`. Parameters can be passed as a mapping or keywords:
+
+```python
+gx.Distribution("exponential", mean=4.0)
+gx.Distribution("positive_normal", mean=3.8, std_dev=0.8)
+gx.Distribution("uniform_int", {"low": 1, "high": 6})
+```
+
+Supported names are `uniform`, `uniform_int`, `exponential`, `normal`,
+`positive_normal` (alias `positive_gaussian`), `triangular`, and `bernoulli`.
+`positive_normal` is the legacy positive-only Gaussian (`GAUSS`) sampler and is
+implemented in `gliderx.distributions`; `gliderx.distributions.sample(stream,
+distribution)` and `gliderx.distributions.positive_normal(stream, mean, std_dev)`
+can also be called directly.
 
 ## Typed messages
 
@@ -202,9 +269,11 @@ or schedule an event after time zero.
 
 Automatic metrics use stable names:
 
+- `<input>.generated` for messages generated by declarative Input nodes;
 - `queue.EL_<node>.*` and `queue.IL_<node>.*` for Resource lists;
 - `queue.EL_<node>.*` and `exit.<node>.*` for Exit lists;
 - `resource.<node>.*` for Resource metrics;
+- `<autonomous>.reported_at` for the default Autonomous report behavior;
 - `simulation.end_time` for the final horizon.
 
 `SimulationResult` exposes `value(name)`, `metric(name)`, `metric_values()`,
@@ -217,8 +286,9 @@ batch and scan finish, later events are left unprocessed, and the effective end
 time is the simulation time at the stop even if `until` was omitted or set
 later. This allows a scheduled Result/finish node to terminate a model itself.
 See [Example 1: Simple Teller](../examples/simple-teller.md) for a complete
-worked model using `queue_length`, metric counters, `end_simulation`, and
-positive-only Gaussian service times.
+worked model using declarative distributions, parameter validation, the
+`on_arrival` extension hook, `queue_length`, metric counters, and the default
+Autonomous report/stop behavior.
 
 ## Command-line interface
 
