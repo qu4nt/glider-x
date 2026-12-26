@@ -19,7 +19,7 @@ from gliderx.arrays import Array
 from gliderx.curves import Curve
 from gliderx.distributions import Distribution, DistributionSource, coerce_distribution, sample
 from gliderx.errors import AuthoringError
-from gliderx.kernel import RandomStreams, SimulationResult
+from gliderx.kernel import FrequencyTable, QueueSummary, RandomStreams, SimulationResult
 from gliderx.kernel.clock import coerce_time
 from gliderx.kernel.errors import InvalidTimeError
 from gliderx.kernel.messages import ListKind, MessageList, RoutingPosition
@@ -77,6 +77,7 @@ NodeT = TypeVar("NodeT", bound="Node")
 type ActivationHook = Callable[[ModelContext], None]
 type ReceiveHook = Callable[[ModelContext, Message], None]
 type ArrivalHook = Callable[[ModelContext, Message], None]
+type ReleaseHook = Callable[[ModelContext, Message], None]
 type GateRouteHook = Callable[[ModelContext, Message], bool]
 type DecisionRouteResult = Node | str | Iterable[Node | str] | None
 type DecisionRouteHook = Callable[[ModelContext, Message], DecisionRouteResult]
@@ -167,6 +168,23 @@ def _bool_flag(value: object, *, label: str) -> bool:
     return value
 
 
+def _selection_items(value: object, *, label: str) -> tuple[object, ...] | None:
+    if value is None:
+        return None
+    if isinstance(value, (str, Node)):
+        return (value,)
+    if isinstance(value, (bytes, bytearray, Mapping)):
+        raise AuthoringError(
+            f"clear_statistics() {label} must be a name, node, or iterable of names/nodes."
+        )
+    try:
+        return tuple(cast("Iterable[object]", value))
+    except TypeError as exc:
+        raise AuthoringError(
+            f"clear_statistics() {label} must be a name, node, or iterable of names/nodes."
+        ) from exc
+
+
 def _priority(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise AuthoringError(f"Activation priority must be an integer, got {value!r}.")
@@ -197,6 +215,10 @@ def _message_class(value: object, *, label: str) -> type[Message]:
 
 def _is_curve_instance(value: object) -> bool:
     return isinstance(value, Curve)
+
+
+def _is_frequency_table_instance(value: object) -> bool:
+    return isinstance(value, FrequencyTable)
 
 
 class Node:
@@ -872,12 +894,20 @@ class Resource(Node):
     samples it from the resource's RNG stream), or a callback
     ``(ctx, message)``. A callback may return a duration or call
     ``ctx.stay(duration)``; it must do exactly one of the two.
+
+    ``on_release(ctx, message)`` runs when a scheduled service completes while
+    the allocation is still counted in ``in_use``. It may modify the message,
+    route it explicitly with ``ctx.send(...)``, or suppress automatic capacity
+    release with ``ctx.hold_resource_release()`` for later release with
+    ``ctx.release_resource(...)``. Without an explicit route the message is
+    routed to resolved successors after the hook.
     """
 
     __slots__ = (
         "_capacity",
         "_entry_list_name",
         "_internal_list_name",
+        "_on_release",
         "_position",
         "_service_distribution",
         "_service_time",
@@ -892,6 +922,7 @@ class Resource(Node):
         entry_list: str | None = None,
         internal_list: str | None = None,
         position: RoutingPosition = "last",
+        on_release: ReleaseHook | None = None,
     ) -> None:
         super().__init__(name)
         capacity_label = f"Resource {name!r} capacity"
@@ -964,6 +995,14 @@ class Resource(Node):
             self._service_time = _non_negative(
                 service_time, label=f"Resource {name!r} service_time"
             )
+        self._on_release = (
+            cast(
+                "ReleaseHook",
+                _callback(on_release, label=f"Resource {name!r} on_release"),
+            )
+            if on_release is not None
+            else None
+        )
 
     @property
     def capacity(self) -> float:
@@ -1064,6 +1103,16 @@ class Resource(Node):
             )
         capacity = self._capacity
         distribution = self._service_distribution
+        kernel_release: Callable[[KernelNodeContext, KernelMessage], None] | None = None
+        if self._on_release is not None:
+            user_release = self._on_release
+
+            def release(kernel_ctx: KernelNodeContext, kernel_message: KernelMessage) -> None:
+                ctx = session._context(kernel_ctx, self)  # pyright: ignore[reportPrivateUsage]
+                view = session._wrap(kernel_message)  # pyright: ignore[reportPrivateUsage]
+                user_release(ctx, view)
+
+            kernel_release = release
         if distribution is not None:
 
             def kernel_distribution_service(
@@ -1089,6 +1138,7 @@ class Resource(Node):
                     self._internal_list_name, kind=ListKind.INTERNAL
                 ),
                 position=self._position,
+                on_release=kernel_release,
             )
 
         service = self._service_time
@@ -1104,6 +1154,7 @@ class Resource(Node):
                     self._internal_list_name, kind=ListKind.INTERNAL
                 ),
                 position=self._position,
+                on_release=kernel_release,
             )
 
         user_callback = service
@@ -1140,6 +1191,7 @@ class Resource(Node):
                 self._internal_list_name, kind=ListKind.INTERNAL
             ),
             position=self._position,
+            on_release=kernel_release,
         )
 
 
@@ -1655,6 +1707,43 @@ class ModelContext:
         """Return the current length of a kernel message list by name."""
         return len(self._session._get_list(list_name))  # pyright: ignore[reportPrivateUsage]
 
+    def list_statistics(self, list_name: str) -> QueueSummary:
+        """Return the current statistics snapshot for a message list."""
+        tracker = self._session._queue_tracker(list_name)  # pyright: ignore[reportPrivateUsage]
+        return tracker.summary(self.now)
+
+    def list_entries(self, list_name: str) -> int:
+        """Return entries into the list since the last statistics reset (legacy ``ENTR``)."""
+        return self.list_statistics(list_name).entries
+
+    def list_max_length(self, list_name: str) -> int:
+        """Return peak list length since the last statistics reset (legacy ``MAXL``)."""
+        return self.list_statistics(list_name).max_length
+
+    def list_min_length(self, list_name: str) -> float:
+        """Return minimum time-weighted length since reset (legacy ``MINL``)."""
+        return self.list_statistics(list_name).length_min
+
+    def list_mean_length(self, list_name: str) -> float:
+        """Return time-weighted mean length since reset (legacy ``MEDL``)."""
+        return self.list_statistics(list_name).length_mean
+
+    def list_length_std_dev(self, list_name: str) -> float:
+        """Return time-weighted length standard deviation (legacy ``DMEDL``)."""
+        return self.list_statistics(list_name).length_std_dev
+
+    def list_wait_mean(self, list_name: str) -> float | None:
+        """Return mean completed stay/wait since reset (legacy ``MSTL``)."""
+        return self.list_statistics(list_name).wait_mean
+
+    def list_wait_std_dev(self, list_name: str) -> float | None:
+        """Return standard deviation of completed waits since reset (legacy ``DMSTL``)."""
+        return self.list_statistics(list_name).wait_std_dev
+
+    def list_empty_time(self, list_name: str) -> float:
+        """Return total empty-list time since reset (legacy ``TFREE``)."""
+        return self.list_statistics(list_name).empty_time
+
     def list_messages(self, list_name: str) -> tuple[Message, ...]:
         """Return live typed views of messages in a kernel list, in list order."""
         message_list = self._session._get_list(list_name)  # pyright: ignore[reportPrivateUsage]
@@ -1697,6 +1786,12 @@ class ModelContext:
             raise AuthoringError(f"Node {kernel_node.id!r} is not a Gate node.")
         return kernel_node
 
+    def _resource_node(self, node: Node | str | None = None) -> KernelResourceNode:
+        kernel_node = self._runtime_node(node)
+        if not isinstance(kernel_node, KernelResourceNode):
+            raise AuthoringError(f"Node {kernel_node.id!r} is not a Resource node.")
+        return kernel_node
+
     def gate_is_open(self, node: Node | str | None = None) -> bool:
         """Return the current open state of a Gate node (default: current node)."""
         return self._gate_node(node).is_open
@@ -1722,6 +1817,71 @@ class ModelContext:
         validated = _positive(capacity, label="Resource capacity")
         target = self._node.name if node is None else self._resolve_target(node)
         self._kernel_ctx.set_resource_capacity(validated, target)
+
+    def resource_in_use(self, node: Node | str | None = None) -> float:
+        """Return total capacity currently counted as in use (active plus held)."""
+        return self._resource_node(node).in_use
+
+    def resource_available(self, node: Node | str | None = None) -> float:
+        """Return Resource capacity currently available for admission."""
+        return self._resource_node(node).available
+
+    def held_resource_capacity(self, node: Node | str | None = None) -> float:
+        """Return retained capacity held after service completion."""
+        return self._resource_node(node).held_in_use
+
+    def hold_resource_release(self) -> None:
+        """Retain the departing allocation's capacity for later release (legacy ``NOTFREE``)."""
+        self._kernel_ctx.hold_resource_release()
+
+    def release_resource(
+        self,
+        node: Node | str | None = None,
+        amount: float = 1.0,
+    ) -> float:
+        """Release held Resource capacity and return the freed amount (legacy ``FREE``)."""
+        validated = _positive(amount, label="Resource release amount")
+        target = self._node.name if node is None else self._resolve_target(node)
+        return self._kernel_ctx.release_resource(target, validated)
+
+    def tabulate(self, value: float, table: str | FrequencyTable) -> int:
+        """Add one observation to a run frequency table and return its class index."""
+        if isinstance(table, str):
+            table_name = table
+        elif _is_frequency_table_instance(table):
+            table_name = table.name
+        else:
+            raise AuthoringError(
+                "ctx.tabulate() table must be a frequency table name or FrequencyTable."
+            )
+        return self._session.frequency_table(table_name).add(value)
+
+    def frequency_table(self, name: str) -> FrequencyTable:
+        """Return the current run's frequency table by name."""
+        return self._session.frequency_table(name)
+
+    def clear_statistics(
+        self,
+        *,
+        nodes: Node | str | Iterable[Node | str] | None = None,
+        lists: str | Iterable[str] | None = None,
+        tables: str | Iterable[str] | None = None,
+    ) -> None:
+        """Reset selected automatic statistics at the current time (legacy ``CLRSTAT``).
+
+        With no selectors, resets all queue/list, resource, and exit statistics
+        as well as all frequency tables. ``nodes`` resets trackers associated
+        with the specified nodes, ``lists`` resets named queue trackers, and
+        ``tables`` resets named frequency tables. Simulation state (list
+        contents, active/held allocations, messages, schedules, RNG streams) is
+        not modified.
+        """
+        self._session.clear_statistics(
+            self.now,
+            nodes=nodes,
+            lists=lists,
+            tables=tables,
+        )
 
     def get_metric(self, name: str, default: MetricValue = None) -> MetricValue:
         """Return a current result metric value, or ``default`` when absent."""
@@ -1959,6 +2119,7 @@ class Model:
         "_name",
         "_nodes_by_name",
         "_nodes_order",
+        "_tables",
     )
 
     def __init__(self, name: str, *, description: str = "") -> None:
@@ -1970,6 +2131,7 @@ class Model:
         self._connections: dict[str, tuple[str, ...]] = {}
         self._initial_activations: list[_InitialActivation] = []
         self._curves: dict[str, Curve] = {}
+        self._tables: dict[str, FrequencyTable] = {}
 
     @property
     def name(self) -> str:
@@ -2069,6 +2231,76 @@ class Model:
     def curve_specs(self) -> tuple[CurveSpec, ...]:
         """Return portable curve specifications in model declaration order."""
         return tuple(curve.to_spec(curve_name) for curve_name, curve in self._curves.items())
+
+    @property
+    def tables(self) -> dict[str, FrequencyTable]:
+        """Frequency-table definitions attached to this model, in declaration order."""
+        return dict(self._tables)
+
+    def get_table(self, name: str) -> FrequencyTable | None:
+        """Return an attached frequency-table definition by name, or ``None``."""
+        return self._tables.get(name)
+
+    def table(self, name: str) -> FrequencyTable:
+        """Return an attached frequency-table definition, raising when absent."""
+        table = self._tables.get(name)
+        if table is None:
+            raise AuthoringError(f"Model {self._name!r} has no frequency table named {name!r}.")
+        return table
+
+    @overload
+    def add_table(self, table: FrequencyTable, /, *, name: str | None = None) -> FrequencyTable: ...
+
+    @overload
+    def add_table(self, name: str, table: FrequencyTable, /) -> FrequencyTable: ...
+
+    def add_table(
+        self,
+        table_or_name: FrequencyTable | str,
+        table: FrequencyTable | None = None,
+        /,
+        *,
+        name: str | None = None,
+    ) -> FrequencyTable:
+        """Attach a frequency-table definition to this model and return it.
+
+        Every run creates a fresh zero-count copy of each attached table. Pass
+        ``add_table(table)`` when the table is already named (or supply
+        ``name=...``), or ``add_table(name, table)`` for an explicit model name.
+        """
+        if isinstance(table_or_name, str):
+            if table is None:
+                raise AuthoringError("model.add_table(name, table) requires a FrequencyTable.")
+            if name is not None:
+                raise AuthoringError(
+                    "Pass the table name either positionally or as name=..., not both."
+                )
+            resolved_name = _identifier(table_or_name, label="Frequency table name")
+            if not _is_frequency_table_instance(table):
+                raise AuthoringError("model.add_table() requires a FrequencyTable instance.")
+            candidate = table
+        else:
+            if table is not None:
+                raise AuthoringError("model.add_table() received more than one table.")
+            if not _is_frequency_table_instance(table_or_name):
+                raise AuthoringError("model.add_table() requires a FrequencyTable instance.")
+            candidate = table_or_name
+            resolved_name = (
+                _identifier(name, label="Frequency table name")
+                if name is not None
+                else candidate.name
+            )
+        if candidate.name != resolved_name:
+            raise AuthoringError(
+                f"Frequency table is already named {candidate.name!r} and cannot be attached "
+                f"as {resolved_name!r}."
+            )
+        if resolved_name in self._tables:
+            raise AuthoringError(
+                f"Frequency table name {resolved_name!r} is already used in model {self._name!r}."
+            )
+        self._tables[resolved_name] = candidate
+        return candidate
 
     @overload
     def add(self, node: NodeCollection[NodeT], /) -> NodeCollection[NodeT]: ...
@@ -2400,15 +2632,19 @@ class SimulationSession:
         "_builder",
         "_cleanup",
         "_closed",
+        "_exit_stats",
         "_list_kinds",
         "_message_classes",
         "_message_lists",
         "_message_specs",
         "_model",
+        "_queue_stats",
         "_ran",
         "_random",
+        "_resource_stats",
         "_runtime",
         "_seed",
+        "_tables",
         "_trackers",
         "_until",
     )
@@ -2449,6 +2685,13 @@ class SimulationSession:
         self._runtime: NetworkRuntime | None = None
         self._builder = ResultBuilder(metadata={"model": model.name, "seed": validated_seed})
         self._random = RandomStreams(validated_seed)
+        self._tables: dict[str, FrequencyTable] = {
+            name: table.fresh()
+            for name, table in model._tables.items()  # pyright: ignore[reportPrivateUsage]
+        }
+        self._queue_stats: dict[str, QueueStats] = {}
+        self._resource_stats: dict[str, ResourceStats] = {}
+        self._exit_stats: dict[str, ExitStats] = {}
         self._authoring_by_name = {node.name: node for node in model.nodes}
         list_kinds: dict[str, ListKind] = {}
         for node in model.nodes:
@@ -2480,7 +2723,7 @@ class SimulationSession:
             node._build_kernel_node(self)  # pyright: ignore[reportPrivateUsage]
             for node in model.nodes
         )
-        self._trackers = []
+        self._trackers: list[QueueStats | ResourceStats | ExitStats] = []
         self._runtime = NetworkRuntime(
             nodes=kernel_nodes,
             messages=message_specs,
@@ -2496,11 +2739,17 @@ class SimulationSession:
                 if id(message_list) in seen_lists:
                     continue
                 seen_lists.add(id(message_list))
-                trackers.append(QueueStats(message_list.name))
+                queue_tracker = QueueStats(message_list.name)
+                trackers.append(queue_tracker)
+                self._queue_stats[message_list.name] = queue_tracker
             if isinstance(kernel_node, KernelResourceNode):
-                trackers.append(ResourceStats(kernel_node.id))
+                resource_tracker = ResourceStats(kernel_node.id)
+                trackers.append(resource_tracker)
+                self._resource_stats[kernel_node.id] = resource_tracker
             elif isinstance(kernel_node, KernelExitNode):
-                trackers.append(ExitStats(kernel_node.id))
+                exit_tracker = ExitStats(kernel_node.id)
+                trackers.append(exit_tracker)
+                self._exit_stats[kernel_node.id] = exit_tracker
         self._trackers = trackers
         for tracker in trackers:
             self._runtime.add_observer(tracker)
@@ -2530,6 +2779,146 @@ class SimulationSession:
                 runtime.remove_observer(observer)
         self._runtime = None
         self._trackers.clear()
+        self._queue_stats.clear()
+        self._resource_stats.clear()
+        self._exit_stats.clear()
+        self._tables.clear()
+
+    @property
+    def frequency_tables(self) -> dict[str, FrequencyTable]:
+        """Current run frequency tables in model declaration order."""
+        return dict(self._tables)
+
+    def frequency_table(self, name: str) -> FrequencyTable:
+        """Return the current run's frequency table by name."""
+        if self._closed:
+            raise AuthoringError("Simulation session is closed.")
+        if not name:
+            raise AuthoringError(f"Frequency table name must be a non-empty string, got {name!r}.")
+        table = self._tables.get(name)
+        if table is None:
+            raise AuthoringError(
+                f"Model {self._model.name!r} has no frequency table named {name!r}."
+            )
+        return table
+
+    def _queue_tracker(self, list_name: str) -> QueueStats:
+        if self._closed:
+            raise AuthoringError("Simulation session is closed.")
+        tracker = self._queue_stats.get(list_name)
+        if tracker is None:
+            raise AuthoringError(
+                f"Unknown message list {list_name!r} or no statistics tracker for it."
+            )
+        return tracker
+
+    def clear_statistics(
+        self,
+        at_time: float | None = None,
+        *,
+        nodes: Node | str | Iterable[Node | str] | None = None,
+        lists: str | Iterable[str] | None = None,
+        tables: str | Iterable[str] | None = None,
+    ) -> None:
+        """Reset selected automatic statistics at ``at_time`` (default: current time)."""
+        if self._closed:
+            raise AuthoringError("Simulation session is closed.")
+        runtime = self._runtime
+        if runtime is None:
+            raise AuthoringError("Simulation session is closed.")
+        if at_time is None:
+            reset_time = runtime.now
+        else:
+            try:
+                reset_time = coerce_time(at_time, name="at_time")
+            except InvalidTimeError as exc:
+                raise AuthoringError(str(exc)) from exc
+
+        node_items = _selection_items(nodes, label="nodes")
+        list_items = _selection_items(lists, label="lists")
+        table_items = _selection_items(tables, label="tables")
+
+        selected_queues: dict[int, QueueStats] = {}
+        selected_resources: dict[int, ResourceStats] = {}
+        selected_exits: dict[int, ExitStats] = {}
+        selected_tables: dict[int, FrequencyTable] = {}
+
+        def add_queue(tracker: QueueStats) -> None:
+            selected_queues[id(tracker)] = tracker
+
+        def add_resource(tracker: ResourceStats) -> None:
+            selected_resources[id(tracker)] = tracker
+
+        def add_exit(tracker: ExitStats) -> None:
+            selected_exits[id(tracker)] = tracker
+
+        def add_table(table: FrequencyTable) -> None:
+            selected_tables[id(table)] = table
+
+        if node_items is None and list_items is None and table_items is None:
+            for tracker in self._queue_stats.values():
+                add_queue(tracker)
+            for resource_tracker in self._resource_stats.values():
+                add_resource(resource_tracker)
+            for exit_tracker in self._exit_stats.values():
+                add_exit(exit_tracker)
+            for table in self._tables.values():
+                add_table(table)
+        else:
+            if node_items is not None:
+                for item in node_items:
+                    if not isinstance(item, (Node, str)):
+                        raise AuthoringError(
+                            "clear_statistics() nodes must contain node objects or node names."
+                        )
+                    name = self._resolve_node_name(item)
+                    kernel_node = runtime.get_node(name)
+                    for message_list in (
+                        *kernel_node.entry_lists,
+                        *kernel_node.internal_lists,
+                    ):
+                        queue_tracker = self._queue_stats.get(message_list.name)
+                        if queue_tracker is not None:
+                            add_queue(queue_tracker)
+                    if isinstance(kernel_node, KernelResourceNode):
+                        resource_tracker = self._resource_stats.get(name)
+                        if resource_tracker is not None:
+                            add_resource(resource_tracker)
+                    elif isinstance(kernel_node, KernelExitNode):
+                        exit_tracker = self._exit_stats.get(name)
+                        if exit_tracker is not None:
+                            add_exit(exit_tracker)
+            if list_items is not None:
+                for item in list_items:
+                    if not isinstance(item, str):
+                        raise AuthoringError(
+                            "clear_statistics() lists must contain message-list names."
+                        )
+                    queue_tracker = self._queue_stats.get(item)
+                    if queue_tracker is None:
+                        raise AuthoringError(
+                            f"Unknown message list {item!r} or no statistics tracker for it."
+                        )
+                    add_queue(queue_tracker)
+            if table_items is not None:
+                for item in table_items:
+                    if not isinstance(item, str):
+                        raise AuthoringError(
+                            "clear_statistics() tables must contain frequency-table names."
+                        )
+                    table = self._tables.get(item)
+                    if table is None:
+                        raise AuthoringError(f"Unknown frequency table {item!r}.")
+                    add_table(table)
+
+        for queue_tracker in selected_queues.values():
+            queue_tracker.reset(reset_time)
+        for resource_tracker in selected_resources.values():
+            resource_tracker.reset(reset_time)
+        for exit_tracker in selected_exits.values():
+            exit_tracker.reset(reset_time)
+        for table in selected_tables.values():
+            table.reset()
 
     def run(self) -> SimulationResult:
         """Execute the session once and return an immutable result snapshot."""
@@ -2559,6 +2948,8 @@ class SimulationSession:
             )
             for tracker in self._trackers:
                 tracker.record_metrics(self._builder, end_time)
+            for table in self._tables.values():
+                table.record_metrics(self._builder)
             result = self._builder.snapshot()
         finally:
             if self._cleanup:

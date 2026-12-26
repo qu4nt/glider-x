@@ -86,6 +86,15 @@ def _require_callback(value: object, *, label: str) -> Callable[..., object]:
     return value
 
 
+def _coerce_release_amount(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise NodeStateError(f"Resource release amount must be positive, got {value!r}.")
+    amount = float(value)
+    if not math.isfinite(amount) or amount <= 0.0:
+        raise NodeStateError(f"Resource release amount must be positive, got {value!r}.")
+    return amount
+
+
 def _require_mapping_payload(value: object, *, node_id: str) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
         raise NodeConfigurationError(
@@ -126,6 +135,17 @@ class Allocation:
     departure_at: float
 
 
+@dataclass(frozen=True, slots=True)
+class HeldAllocation:
+    """Immutable snapshot of capacity retained after service completion."""
+
+    message_id: MessageId
+    amount: float
+    admitted_at: float
+    scheduled_departure_at: float
+    held_at: float
+
+
 @dataclass(slots=True)
 class _ActiveAllocation:
     message: Message
@@ -133,6 +153,15 @@ class _ActiveAllocation:
     admitted_at: float
     departure_at: float
     handle: EventHandle | None = None
+
+
+@dataclass(slots=True)
+class _HeldAllocation:
+    message_id: MessageId
+    amount: float
+    admitted_at: float
+    scheduled_departure_at: float
+    held_at: float
 
 
 class Node:
@@ -231,6 +260,8 @@ class NodeContext:
     __slots__ = (
         "_network",
         "_node",
+        "_release_context",
+        "_release_held",
         "_restart_scan",
         "_scan_number",
         "_self_deactivated",
@@ -244,10 +275,13 @@ class NodeContext:
         node: Node,
         *,
         scan_number: int = 0,
+        release_context: bool = False,
     ) -> None:
         self._network = network
         self._node = node
         self._scan_number = scan_number
+        self._release_context = release_context
+        self._release_held = False
         self._stop_scan = False
         self._restart_scan = False
         self._sent_ids: set[MessageId] = set()
@@ -367,19 +401,57 @@ class NodeContext:
             self._self_deactivated = True
         return cancelled
 
-    def resource_capacity(self, node_id: str | None = None) -> float:
-        """Return a Resource node's current capacity (default: current node)."""
+    def _resource(self, node_id: str | None = None) -> ResourceNode:
         target = self._node if node_id is None else self._network.get_node(node_id)
         if not isinstance(target, ResourceNode):
             raise NodeStateError(f"Node {target.id!r} is not a Resource node.")
-        return target.capacity
+        return target
+
+    def resource_capacity(self, node_id: str | None = None) -> float:
+        """Return a Resource node's current capacity (default: current node)."""
+        return self._resource(node_id).capacity
 
     def set_resource_capacity(self, capacity: float, node_id: str | None = None) -> None:
         """Update a Resource node's capacity and mark it for rescanning."""
-        target = self._node if node_id is None else self._network.get_node(node_id)
-        if not isinstance(target, ResourceNode):
-            raise NodeStateError(f"Node {target.id!r} is not a Resource node.")
-        target.set_capacity(capacity)
+        self._resource(node_id).set_capacity(capacity)
+
+    def resource_in_use(self, node_id: str | None = None) -> float:
+        """Return a Resource node's capacity in use, including held allocations."""
+        return self._resource(node_id).in_use
+
+    def resource_available(self, node_id: str | None = None) -> float:
+        """Return a Resource node's currently available capacity."""
+        return self._resource(node_id).available
+
+    def held_resource_capacity(self, node_id: str | None = None) -> float:
+        """Return a Resource node's capacity retained by held allocations."""
+        return self._resource(node_id).held_in_use
+
+    def hold_resource_release(self) -> None:
+        """Retain the departing allocation's capacity instead of freeing it now.
+
+        Valid only inside a Resource ``on_release`` callback (legacy ``NOTFREE``).
+        Held capacity remains counted in ``in_use`` and can be released later
+        with :meth:`release_resource`.
+        """
+        if not self._release_context:
+            raise NodeStateError(
+                "hold_resource_release() is only valid inside a Resource on_release callback."
+            )
+        self._release_held = True
+
+    def release_resource(
+        self,
+        node_id: str | None = None,
+        amount: float = 1.0,
+    ) -> float:
+        """Release held capacity on a Resource node (legacy ``FREE``).
+
+        ``node_id=None`` targets the current node. Returns the released amount.
+        Raises :class:`NodeStateError` when the target is not a Resource or has
+        insufficient held capacity.
+        """
+        return self._resource(node_id).release_held(amount)
 
     def create(self, message_type: str, payload: Mapping[str, object] | None = None) -> Message:
         """Create a message at the current simulation time."""
@@ -448,6 +520,7 @@ type ReceiveHandler = Callable[[NodeContext, Message], None]
 type PayloadSource = Mapping[str, object] | Callable[[NodeContext], Mapping[str, object]]
 type InterarrivalSource = float | Callable[[NodeContext], float]
 type ServiceTimeSource = float | Callable[[NodeContext, Message], float]
+type ReleaseHandler = Callable[[NodeContext, Message], None]
 type LineDiscipline = Literal["fifo", "lifo", "priority"]
 type LinePriorityKey = Callable[[Message], float | int]
 type GateRouteHandler = Callable[[NodeContext, Message], bool]
@@ -1217,8 +1290,10 @@ class ResourceNode(Node):
     __slots__ = (
         "_allocations",
         "_capacity",
+        "_held_allocations",
         "_in_use",
         "_internal_list",
+        "_on_release",
         "_route_position",
         "_service_time",
     )
@@ -1232,6 +1307,7 @@ class ResourceNode(Node):
         entry_list: MessageList | None = None,
         internal_list: MessageList | None = None,
         position: RoutingPosition = "last",
+        on_release: ReleaseHandler | None = None,
     ) -> None:
         super().__init__(node_id)
         self._capacity = _coerce_capacity(capacity)
@@ -1245,6 +1321,14 @@ class ResourceNode(Node):
             )
         else:
             self._service_time = _coerce_fixed_duration(service_time, label="service_time")
+        self._on_release = (
+            cast(
+                "ReleaseHandler",
+                _require_callback(on_release, label=f"ResourceNode {node_id!r} on_release"),
+            )
+            if on_release is not None
+            else None
+        )
         self._entry_list = (
             MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
             if entry_list is None
@@ -1262,6 +1346,7 @@ class ResourceNode(Node):
                 f"ResourceNode {self.id!r} entry_list and internal_list must be distinct."
             )
         self._allocations: dict[Message, _ActiveAllocation] = {}
+        self._held_allocations: list[_HeldAllocation] = []
         self._in_use = 0.0
 
     @property
@@ -1337,6 +1422,86 @@ class ResourceNode(Node):
             for active in self._allocations.values()
         )
 
+    @property
+    def held_allocations(self) -> tuple[HeldAllocation, ...]:
+        """Snapshots of capacity retained after service completion."""
+        return tuple(
+            HeldAllocation(
+                message_id=held.message_id,
+                amount=held.amount,
+                admitted_at=held.admitted_at,
+                scheduled_departure_at=held.scheduled_departure_at,
+                held_at=held.held_at,
+            )
+            for held in self._held_allocations
+        )
+
+    @property
+    def held_in_use(self) -> float:
+        """Capacity retained by held allocations after service completion."""
+        return sum(held.amount for held in self._held_allocations)
+
+    def release_held(self, amount: float = 1.0) -> float:
+        """Release ``amount`` of retained capacity and return the freed amount.
+
+        Held allocations are released in FIFO order as whole allocations (unit
+        allocations in this milestone). ``amount`` must equal the sum of a
+        non-empty prefix of held allocations; partial release of one held
+        allocation raises ``NodeStateError``. A ``ResourceEvent`` of kind
+        ``departed`` is published for each released allocation when attached to
+        a runtime, and the resource is marked dirty so queued requests can be
+        admitted.
+        """
+        requested = _coerce_release_amount(amount)
+        available = self.held_in_use
+        if requested > available + _EPSILON:
+            raise NodeStateError(
+                f"Resource {self.id!r} has {available} held capacity; cannot release {requested}."
+            )
+        release_count = 0
+        covered = 0.0
+        for held in self._held_allocations:
+            if covered >= requested - _EPSILON:
+                break
+            if covered + held.amount > requested + _EPSILON:
+                raise NodeStateError(
+                    f"Resource {self.id!r} cannot partially release a held allocation "
+                    f"of {held.amount}; release whole held allocations."
+                )
+            covered += held.amount
+            release_count += 1
+        if covered < requested - _EPSILON:  # pragma: no cover - covered by availability check
+            raise NodeStateError(
+                f"Resource {self.id!r} has insufficient held capacity for {requested}."
+            )
+        released = 0.0
+        network = self._network
+        now = 0.0 if network is None else network.now
+        for _ in range(release_count):
+            held = self._held_allocations.pop(0)
+            released += held.amount
+            self._in_use -= held.amount
+            if self._in_use < _EPSILON:
+                self._in_use = 0.0
+            if network is not None:
+                network._publish(  # pyright: ignore[reportPrivateUsage]
+                    ResourceEvent(
+                        kind=ResourceEventKind.DEPARTED,
+                        node_id=self.id,
+                        time=now,
+                        message_id=held.message_id,
+                        amount=held.amount,
+                        capacity=self._capacity,
+                        in_use=self._in_use,
+                        available=self.available,
+                        admitted_at=held.admitted_at,
+                        departure_at=now,
+                    )
+                )
+        if network is not None:
+            network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
+        return released
+
     def _scan(self, ctx: NodeContext) -> bool:
         admitted = 0
         while True:
@@ -1402,24 +1567,40 @@ class ResourceNode(Node):
                 f"{allocation.message.id} on resource {self.id!r}."
             )
         now = self.network.now
-        self.internal_list.remove(allocation.message, at_time=now)
-        del self._allocations[allocation.message]
-        self._in_use -= allocation.amount
-        if self._in_use < _EPSILON:
-            self._in_use = 0.0
-        self.network._publish(  # pyright: ignore[reportPrivateUsage]
-            ResourceEvent(
-                kind=ResourceEventKind.DEPARTED,
-                node_id=self.id,
-                time=now,
-                message_id=allocation.message.id,
-                amount=allocation.amount,
-                capacity=self._capacity,
-                in_use=self._in_use,
-                available=self.available,
-                admitted_at=allocation.admitted_at,
-                departure_at=now,
+        message = allocation.message
+        self.internal_list.remove(message, at_time=now)
+        ctx = NodeContext(self.network, self, release_context=True)
+        if self._on_release is not None:
+            self._on_release(ctx, message)
+        held = ctx._release_held  # pyright: ignore[reportPrivateUsage]
+        del self._allocations[message]
+        if held:
+            self._held_allocations.append(
+                _HeldAllocation(
+                    message_id=message.id,
+                    amount=allocation.amount,
+                    admitted_at=allocation.admitted_at,
+                    scheduled_departure_at=allocation.departure_at,
+                    held_at=now,
+                )
             )
-        )
-        ctx = NodeContext(self.network, self)
-        ctx.send(allocation.message, position=self._route_position)
+        else:
+            self._in_use -= allocation.amount
+            if self._in_use < _EPSILON:
+                self._in_use = 0.0
+            self.network._publish(  # pyright: ignore[reportPrivateUsage]
+                ResourceEvent(
+                    kind=ResourceEventKind.DEPARTED,
+                    node_id=self.id,
+                    time=now,
+                    message_id=message.id,
+                    amount=allocation.amount,
+                    capacity=self._capacity,
+                    in_use=self._in_use,
+                    available=self.available,
+                    admitted_at=allocation.admitted_at,
+                    departure_at=now,
+                )
+            )
+        if self._on_release is None or not ctx._was_sent(message):  # pyright: ignore[reportPrivateUsage]
+            ctx.send(message, position=self._route_position)

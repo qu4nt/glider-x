@@ -45,3 +45,7 @@ This reference is generated from the Python source with `mkdocstrings`.
 ### Random streams
 
 ::: gliderx.kernel.random
+
+### Frequency tables
+
+::: gliderx.kernel.tabulation

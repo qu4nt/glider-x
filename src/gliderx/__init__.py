@@ -27,6 +27,7 @@ from gliderx.enums import Enum
 from gliderx.errors import AuthoringError
 from gliderx.kernel.errors import CurveDomainError, CurveError, CurveModeError
 from gliderx.kernel.results import Metric, MetricValue, SimulationResult, Trajectory
+from gliderx.kernel.tabulation import FrequencyTable
 from gliderx.messages import Message
 from gliderx.spec.model import CurveMode
 from gliderx.utils import finite_number
@@ -45,6 +46,7 @@ __all__ = [
     "Distribution",
     "Enum",
     "Exit",
+    "FrequencyTable",
     "Gate",
     "General",
     "Input",
