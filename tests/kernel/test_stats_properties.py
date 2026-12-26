@@ -80,7 +80,7 @@ def test_time_weighted_stats_match_direct_piecewise_integration(
     assert summary.elapsed == pytest.approx(elapsed)
     assert summary.mean == pytest.approx(mean, rel=1e-10, abs=1e-10)
     assert summary.variance == pytest.approx(variance, rel=1e-8, abs=1e-8)
-    assert summary.std_dev == pytest.approx(math.sqrt(variance), rel=1e-8, abs=1e-8)
+    assert summary.std_dev == pytest.approx(math.sqrt(summary.variance), rel=1e-12, abs=1e-12)
     assert summary.min == minimum
     assert summary.max == maximum
     assert summary.final == current
