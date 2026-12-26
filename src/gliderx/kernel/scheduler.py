@@ -146,6 +146,7 @@ class Scheduler:
     """
 
     __slots__ = (
+        "_batch_count",
         "_busy",
         "_clock",
         "_counter",
@@ -166,6 +167,7 @@ class Scheduler:
     ) -> None:
         self._clock = clock if clock is not None else SimulationClock()
         self._heap: list[HeapEntry] = []
+        self._batch_count = 0
         self._counter = 0
         self._pending_count = 0
         self._trace = trace
@@ -187,6 +189,11 @@ class Scheduler:
     def pending_count(self) -> int:
         """Number of scheduled events that are still pending."""
         return self._pending_count
+
+    @property
+    def batch_count(self) -> int:
+        """Number of timestamp batches processed since construction."""
+        return self._batch_count
 
     @property
     def reaction_loop(self) -> ReactionLoop:
@@ -317,6 +324,7 @@ class Scheduler:
                     message=f"{current_time} -> {batch_time}",
                 )
 
+            self._batch_count += 1
             self._emit(
                 TraceKind.BATCH_STARTED,
                 time=batch_time,

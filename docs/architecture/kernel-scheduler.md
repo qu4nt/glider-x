@@ -79,7 +79,9 @@ The failing event is marked executed; later events are still pending and can
 be processed by a subsequent `step()`. The clock stays at the batch time.
 
 The scheduler is not re-entrant: calling `step()` or `run()` from an event
-callback or reaction step raises `SchedulerError`.
+callback or reaction step raises `SchedulerError`. `Scheduler.batch_count`
+increments by one for each processed timestamp batch and is also used by the
+network runtime to scope once-per-event hooks.
 
 ## Reaction/scan phase
 

@@ -28,6 +28,7 @@ from gliderx.kernel.messages import (
     Message,
     MessageId,
     MessageList,
+    RoutingPosition,
 )
 from gliderx.kernel.observers import ExitEvent, ResourceEvent, ResourceEventKind
 from gliderx.kernel.scheduler import EventHandle
@@ -100,6 +101,14 @@ def _require_message_list(value: object, *, label: str) -> MessageList:
     if not isinstance(value, MessageList):
         raise NodeConfigurationError(f"{label} must be a MessageList, got {type(value).__name__}.")
     return value
+
+
+def _coerce_route_position(value: object, *, label: str) -> RoutingPosition:
+    if value == "first":
+        return "first"
+    if value == "last":
+        return "last"
+    raise NodeConfigurationError(f"{label} must be 'first' or 'last', got {value!r}.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,11 +223,30 @@ class Node:
 class NodeContext:
     """Operations available to a node hook during an activation or scan."""
 
-    __slots__ = ("_network", "_node")
+    __slots__ = (
+        "_network",
+        "_node",
+        "_restart_scan",
+        "_scan_number",
+        "_self_deactivated",
+        "_sent_ids",
+        "_stop_scan",
+    )
 
-    def __init__(self, network: NetworkRuntime, node: Node) -> None:
+    def __init__(
+        self,
+        network: NetworkRuntime,
+        node: Node,
+        *,
+        scan_number: int = 0,
+    ) -> None:
         self._network = network
         self._node = node
+        self._scan_number = scan_number
+        self._stop_scan = False
+        self._restart_scan = False
+        self._sent_ids: set[MessageId] = set()
+        self._self_deactivated = False
 
     @property
     def network(self) -> NetworkRuntime:
@@ -240,6 +268,100 @@ class NodeContext:
         """Current simulation time."""
         return self._network.now
 
+    @property
+    def is_scanning(self) -> bool:
+        """Whether this context belongs to a network scan rather than activation."""
+        return self._scan_number > 0
+
+    @property
+    def scan_number(self) -> int:
+        """1-based scan count of the current node in this event batch (0 for activations)."""
+        return self._scan_number
+
+    @property
+    def first_scan(self) -> bool:
+        """Whether this is the first scan of the current node in this event batch."""
+        return self._scan_number == 1
+
+    @property
+    def reaction_pass(self) -> int:
+        """1-based network scan pass within the current event batch (0 before scanning)."""
+        return self._network.reaction_pass
+
+    @property
+    def scan_stopped(self) -> bool:
+        """Whether ``stop_scan()`` was requested for the current scan."""
+        return self._stop_scan
+
+    @property
+    def restart_scan_requested(self) -> bool:
+        """Whether ``restart_scan()`` was requested for the current scan."""
+        return self._restart_scan
+
+    @property
+    def self_deactivated(self) -> bool:
+        """Whether the current node was deactivated during this activation."""
+        return self._self_deactivated
+
+    def stop_scan(self) -> None:
+        """Stop the current node scan after the message or hook in progress.
+
+        This is the explicit replacement for legacy ``STOPSCAN``. Valid only
+        while the node is being scanned.
+        """
+        if not self.is_scanning:
+            raise NodeStateError(
+                "stop_scan() is only valid during a network scan, not node activation."
+            )
+        self._stop_scan = True
+
+    def restart_scan(self) -> None:
+        """Request rescanning this node from the beginning after the current scan.
+
+        This is the explicit replacement for legacy ``BEGINSCAN``. The node is
+        marked dirty for the next reaction iteration, where cycle limits apply.
+        Valid only while the node is being scanned.
+        """
+        if not self.is_scanning:
+            raise NodeStateError(
+                "restart_scan() is only valid during a network scan, not node activation."
+            )
+        self._restart_scan = True
+
+    def once_per_event(self, token: str = "default") -> bool:
+        """Return ``True`` only on the first call for this node/token in this event.
+
+        This is the explicit replacement for legacy ``DOEVENT``. The ledger is
+        reset for every scheduler event batch and is shared between activation
+        and scan hooks in that event.
+        """
+        if type(token) is not str or not token.strip():
+            raise NodeStateError("once_per_event() token must be a non-empty string.")
+        return self._network._once_per_event(  # pyright: ignore[reportPrivateUsage]
+            self._node.id, token
+        )
+
+    def inter_activate(self, delay: float) -> EventHandle:
+        """Schedule this node's next activation ``delay`` units from now (legacy ``IT``)."""
+        return self.schedule_after(delay)
+
+    def activate_now(self, node_id: str | None = None) -> None:
+        """Activate a schedulable node immediately (synchronous, current event batch)."""
+        target = self._node.id if node_id is None else node_id
+        self._network.activate_now(target)
+
+    def deactivate(self, node_id: str | None = None) -> int:
+        """Cancel pending scheduled activations for a node (legacy ``DEACT``).
+
+        Returns the number of cancelled events. Deactivating the current node
+        also suppresses an implicit Input reschedule from the same activation.
+        """
+        target = self._node.id if node_id is None else node_id
+        cancelled = self._network.deactivate(target)
+        if target == self._node.id:
+            self._self_deactivated = True
+        return cancelled
+
     def create(self, message_type: str, payload: Mapping[str, object] | None = None) -> Message:
         """Create a message at the current simulation time."""
         return self._network.messages.create(message_type, payload, created_at=self._network.now)
@@ -248,6 +370,8 @@ class NodeContext:
         self,
         message: Message,
         targets: str | Iterable[str] | None = None,
+        *,
+        position: RoutingPosition = "last",
     ) -> tuple[Message, ...]:
         """Route ``message`` from the current node.
 
@@ -255,9 +379,18 @@ class NodeContext:
         iterable names explicit destination nodes. With multiple destinations,
         independent copies are created through the network's message factory and
         delivered to every destination; the input message is not delivered
-        itself. The returned tuple contains the delivered message objects.
+        itself. ``position`` inserts delivered messages at the end (``"last"``,
+        default) or front (``"first"``) of each destination entry list. The
+        returned tuple contains the delivered message objects.
         """
-        return self._network._route(self._node, message, targets)  # pyright: ignore[reportPrivateUsage]
+        delivered = self._network._route(  # pyright: ignore[reportPrivateUsage]
+            self._node, message, targets, position=position
+        )
+        self._sent_ids.add(message.id)
+        return delivered
+
+    def _was_sent(self, message: Message) -> bool:
+        return message.id in self._sent_ids
 
     def schedule_activation(
         self,
@@ -390,8 +523,11 @@ class LineNode(Node):
     Messages arriving in ``EL_<id>`` are moved to ``IL_<id>`` during a scan in
     the configured order: ``fifo``, ``lifo``, or ``priority``. Priority order
     uses ``priority_key(message)`` (ascending by default; set ``descending`` to
-    reverse equal-order comparisons). The two lists may be supplied explicitly
-    to share them with other nodes; sharing is never inferred from successors.
+    reverse equal-order comparisons). An optional ``on_receive(ctx, message)``
+    hook may route the message explicitly with ``ctx.send(...)``; routed
+    messages are not inserted into ``IL``. The two lists may be supplied
+    explicitly to share them with other nodes; sharing is never inferred from
+    successors.
     """
 
     kind = NodeKind.LINE
@@ -401,6 +537,7 @@ class LineNode(Node):
         "_descending",
         "_discipline",
         "_internal_list",
+        "_on_receive",
         "_priority_key",
     )
 
@@ -413,6 +550,7 @@ class LineNode(Node):
         descending: bool = False,
         entry_list: MessageList | None = None,
         internal_list: MessageList | None = None,
+        on_receive: ReceiveHandler | None = None,
     ) -> None:
         super().__init__(node_id)
         if discipline not in ("fifo", "lifo", "priority"):
@@ -446,6 +584,14 @@ class LineNode(Node):
             raise NodeConfigurationError(
                 f"LineNode {self.id!r} entry_list and internal_list must be distinct."
             )
+        self._on_receive = (
+            cast(
+                "ReceiveHandler",
+                _require_callback(on_receive, label=f"LineNode {node_id!r} on_receive"),
+            )
+            if on_receive is not None
+            else None
+        )
 
     @property
     def discipline(self) -> LineDiscipline:
@@ -487,44 +633,69 @@ class LineNode(Node):
             )
         return value
 
+    def _insert_priority(self, ctx: NodeContext, internal: MessageList, message: Message) -> None:
+        new_key = self._priority_value(message)
+        insert_at = len(internal)
+        for index, existing in enumerate(internal.messages()):
+            existing_key = self._priority_value(existing)
+            precedes = new_key > existing_key if self._descending else new_key < existing_key
+            if precedes:
+                insert_at = index
+                break
+        internal.insert(insert_at, message, at_time=ctx.now)
+
     def _scan(self, ctx: NodeContext) -> bool:
         entry = self.entry_list
         if not entry:
             return False
         internal = self.internal_list
         incoming = entry.messages()
-        if self._discipline == "fifo":
+        moved = 0
+        if self._discipline == "priority" and self._on_receive is None:
+            keys: dict[Message, float] = {}
+            for message in (*internal.messages(), *incoming):
+                keys[message] = self._priority_value(message)
             for message in incoming:
+                if ctx.scan_stopped:
+                    break
                 if message.owner is not entry:
                     continue
                 entry.remove(message, at_time=ctx.now)
-                internal.append(message, at_time=ctx.now)
-            return True
-        if self._discipline == "lifo":
-            for message in incoming:
-                if message.owner is not entry:
-                    continue
-                entry.remove(message, at_time=ctx.now)
-                internal.prepend(message, at_time=ctx.now)
-            return True
+                new_key = keys[message]
+                insert_at = len(internal)
+                for index, existing in enumerate(internal.messages()):
+                    existing_key = keys[existing]
+                    precedes = (
+                        new_key > existing_key if self._descending else new_key < existing_key
+                    )
+                    if precedes:
+                        insert_at = index
+                        break
+                internal.insert(insert_at, message, at_time=ctx.now)
+                moved += 1
+                if ctx.restart_scan_requested or ctx.scan_stopped:
+                    break
+            return moved > 0
 
-        keys: dict[Message, float] = {}
-        for message in (*internal.messages(), *incoming):
-            keys[message] = self._priority_value(message)
         for message in incoming:
+            if ctx.scan_stopped:
+                break
             if message.owner is not entry:
                 continue
             entry.remove(message, at_time=ctx.now)
-            new_key = keys[message]
-            insert_at = len(internal)
-            for index, existing in enumerate(internal.messages()):
-                existing_key = keys[existing]
-                precedes = new_key > existing_key if self._descending else new_key < existing_key
-                if precedes:
-                    insert_at = index
-                    break
-            internal.insert(insert_at, message, at_time=ctx.now)
-        return True
+            if self._on_receive is not None:
+                self._on_receive(ctx, message)
+            if not ctx._was_sent(message):  # pyright: ignore[reportPrivateUsage]
+                if self._discipline == "lifo":
+                    internal.prepend(message, at_time=ctx.now)
+                elif self._discipline == "priority":
+                    self._insert_priority(ctx, internal, message)
+                else:
+                    internal.append(message, at_time=ctx.now)
+            moved += 1
+            if ctx.restart_scan_requested or ctx.scan_stopped:
+                break
+        return moved > 0
 
 
 class GateNode(Node):
@@ -541,7 +712,7 @@ class GateNode(Node):
     _accepts_messages = True
     allow_scheduled_activation = True
 
-    __slots__ = ("_is_open", "_on_activate", "_on_route")
+    __slots__ = ("_is_open", "_on_activate", "_on_route", "_route_position")
 
     def __init__(
         self,
@@ -551,11 +722,15 @@ class GateNode(Node):
         entry_list: MessageList | None = None,
         on_route: GateRouteHandler | None = None,
         on_activate: ActivationHandler | None = None,
+        position: RoutingPosition = "last",
     ) -> None:
         super().__init__(node_id)
         if type(is_open) is not bool:
             raise NodeConfigurationError(f"GateNode is_open must be a bool, got {is_open!r}.")
         self._is_open = is_open
+        self._route_position: RoutingPosition = _coerce_route_position(
+            position, label=f"GateNode {node_id!r} position"
+        )
         self._entry_list = (
             MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
             if entry_list is None
@@ -615,6 +790,8 @@ class GateNode(Node):
             return False
         passed = 0
         for message in self.entry_list.messages():
+            if ctx.scan_stopped:
+                break
             if message.owner is not self.entry_list:
                 continue
             if self._on_route is not None:
@@ -626,8 +803,10 @@ class GateNode(Node):
                         f"GateNode {self.id!r} on_route must return a bool, got {raw!r}."
                     )
             self.entry_list.remove(message, at_time=ctx.now)
-            ctx.send(message)
+            ctx.send(message, position=self._route_position)
             passed += 1
+            if ctx.restart_scan_requested or ctx.scan_stopped:
+                break
         return passed > 0
 
     def _on_activation(self, ctx: NodeContext) -> None:
@@ -655,6 +834,7 @@ class DecisionNode(Node):
         "_explicit_input_lists",
         "_input_lists",
         "_on_route",
+        "_route_position",
         "_selection",
     )
 
@@ -666,6 +846,7 @@ class DecisionNode(Node):
         on_route: DecisionRouteHandler | None = None,
         entry_list: MessageList | None = None,
         input_lists: Mapping[str, MessageList] | None = None,
+        position: RoutingPosition = "last",
     ) -> None:
         super().__init__(node_id)
         if selection not in ("round_robin", "fifo"):
@@ -677,6 +858,9 @@ class DecisionNode(Node):
                 "DecisionNode accepts either entry_list or input_lists, not both."
             )
         self._selection: DecisionSelection = selection
+        self._route_position: RoutingPosition = _coerce_route_position(
+            position, label=f"DecisionNode {node_id!r} position"
+        )
         self._on_route = (
             cast(
                 "DecisionRouteHandler",
@@ -753,14 +937,14 @@ class DecisionNode(Node):
 
     def _route_message(self, ctx: NodeContext, message: Message) -> None:
         if self._on_route is None:
-            ctx.send(message)
+            ctx.send(message, position=self._route_position)
             return
         result: object = self._on_route(ctx, message)
         if result is None:
-            ctx.send(message)
+            ctx.send(message, position=self._route_position)
             return
         if isinstance(result, str):
-            ctx.send(message, result)
+            ctx.send(message, result, position=self._route_position)
             return
         try:
             targets = tuple(cast("Iterable[object]", result))
@@ -774,7 +958,11 @@ class DecisionNode(Node):
                 f"DecisionNode {self.id!r} on_route must return a target id, an iterable "
                 f"of target ids, or None; got {result!r}."
             )
-        ctx.send(message, cast("tuple[str, ...]", targets))
+        ctx.send(
+            message,
+            cast("tuple[str, ...]", targets),
+            position=self._route_position,
+        )
 
     def _scan(self, ctx: NodeContext) -> bool:
         lists = tuple(self._input_lists.items())
@@ -793,12 +981,16 @@ class DecisionNode(Node):
                         selected.append((source_id, queue.pop(0)))
         processed = 0
         for source_id, message in selected:
+            if ctx.scan_stopped:
+                break
             entry = self._input_lists[source_id]
             if message.owner is not entry:
                 continue
             entry.remove(message, at_time=ctx.now)
             self._route_message(ctx, message)
             processed += 1
+            if ctx.restart_scan_requested or ctx.scan_stopped:
+                break
         return processed > 0
 
 
@@ -863,6 +1055,8 @@ class ExitNode(Node):
     def _scan(self, ctx: NodeContext) -> bool:
         processed = 0
         for message in self.entry_list.messages():
+            if ctx.scan_stopped:
+                break
             if message.owner is not self.entry_list:
                 continue
             self.entry_list.remove(message, at_time=ctx.now)
@@ -880,6 +1074,8 @@ class ExitNode(Node):
                 )
             )
             processed += 1
+            if ctx.restart_scan_requested or ctx.scan_stopped:
+                break
         return processed > 0
 
 
@@ -963,14 +1159,19 @@ class GeneralNode(Node):
         if self._on_scan is None:
             return False
         result: object = self._on_scan(ctx)
-        if result is None or result is False:
+        if result is not None and result is not True and result is not False:
+            raise NodeStateError(
+                f"GeneralNode {self.id!r} on_scan must return bool or None, got {result!r}."
+            )
+        if ctx.restart_scan_requested:
+            self.network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
+            return True
+        if ctx.scan_stopped:
             return False
         if result is True:
             self.network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
             return True
-        raise NodeStateError(
-            f"GeneralNode {self.id!r} on_scan must return bool or None, got {result!r}."
-        )
+        return False
 
     def _on_activation(self, ctx: NodeContext) -> None:
         if self._on_activate is not None:
@@ -999,6 +1200,7 @@ class ResourceNode(Node):
         "_capacity",
         "_in_use",
         "_internal_list",
+        "_route_position",
         "_service_time",
     )
 
@@ -1010,9 +1212,13 @@ class ResourceNode(Node):
         service_time: ServiceTimeSource = 0.0,
         entry_list: MessageList | None = None,
         internal_list: MessageList | None = None,
+        position: RoutingPosition = "last",
     ) -> None:
         super().__init__(node_id)
         self._capacity = _coerce_capacity(capacity)
+        self._route_position: RoutingPosition = _coerce_route_position(
+            position, label=f"ResourceNode {node_id!r} position"
+        )
         if callable(service_time):
             self._service_time: ServiceTimeSource = cast(
                 "Callable[[NodeContext, Message], float]",
@@ -1118,6 +1324,8 @@ class ResourceNode(Node):
                 )
             )
             admitted += 1
+            if ctx.restart_scan_requested or ctx.scan_stopped:
+                break
         return admitted > 0
 
     def _resolve_stay(self, ctx: NodeContext, message: Message) -> float:
@@ -1165,4 +1373,4 @@ class ResourceNode(Node):
             )
         )
         ctx = NodeContext(self.network, self)
-        ctx.send(allocation.message)
+        ctx.send(allocation.message, position=self._route_position)

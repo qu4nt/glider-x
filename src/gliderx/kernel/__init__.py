@@ -39,6 +39,7 @@ from gliderx.kernel.messages import (
     MessageFactory,
     MessageId,
     MessageList,
+    RoutingPosition,
 )
 from gliderx.kernel.nodes import (
     ActivationHandler,
@@ -198,6 +199,7 @@ __all__ = [
     "ResultBuilder",
     "ResultError",
     "RoutingError",
+    "RoutingPosition",
     "RunningMoments",
     "SampleSummary",
     "Scheduler",
