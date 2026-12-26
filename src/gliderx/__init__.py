@@ -7,8 +7,12 @@ commonly used result types are re-exported here for convenience.
 
 from gliderx.authoring import (
     Autonomous,
+    Decision,
     Exit,
+    Gate,
+    General,
     Input,
+    Line,
     Model,
     ModelContext,
     Node,
@@ -25,9 +29,13 @@ from gliderx.validation import NonNegative, Positive, parameters
 __all__ = [
     "AuthoringError",
     "Autonomous",
+    "Decision",
     "Distribution",
     "Exit",
+    "Gate",
+    "General",
     "Input",
+    "Line",
     "Message",
     "Metric",
     "MetricValue",
@@ -44,5 +52,6 @@ __all__ = [
     "finite_number",
     "parameters",
 ]
+
 
 __version__ = "0.1.0.dev0"

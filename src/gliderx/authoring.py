@@ -12,22 +12,35 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TypeVar, cast
+from typing import Literal, TypeVar, cast
 
 from gliderx.distributions import Distribution, DistributionSource, coerce_distribution, sample
 from gliderx.errors import AuthoringError
 from gliderx.kernel import RandomStreams, SimulationResult
 from gliderx.kernel.clock import coerce_time
 from gliderx.kernel.errors import InvalidTimeError
+from gliderx.kernel.messages import ListKind, MessageList
 from gliderx.kernel.messages import Message as KernelMessage
 from gliderx.kernel.nodes import (
     AutonomousNode as KernelAutonomousNode,
 )
 from gliderx.kernel.nodes import (
+    DecisionNode as KernelDecisionNode,
+)
+from gliderx.kernel.nodes import (
     ExitNode as KernelExitNode,
 )
 from gliderx.kernel.nodes import (
+    GateNode as KernelGateNode,
+)
+from gliderx.kernel.nodes import (
+    GeneralNode as KernelGeneralNode,
+)
+from gliderx.kernel.nodes import (
     InputNode as KernelInputNode,
+)
+from gliderx.kernel.nodes import (
+    LineNode as KernelLineNode,
 )
 from gliderx.kernel.nodes import (
     Node as KernelNode,
@@ -53,6 +66,7 @@ from gliderx.messages import (
 from gliderx.spec.model import MAX_SEED, MessageSpec
 
 _IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_LIST_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$")
 
 MessageT = TypeVar("MessageT", bound=Message)
 NodeT = TypeVar("NodeT", bound="Node")
@@ -60,6 +74,13 @@ NodeT = TypeVar("NodeT", bound="Node")
 type ActivationHook = Callable[[ModelContext], None]
 type ReceiveHook = Callable[[ModelContext, Message], None]
 type ArrivalHook = Callable[[ModelContext, Message], None]
+type GateRouteHook = Callable[[ModelContext, Message], bool]
+type DecisionRouteResult = Node | str | Iterable[Node | str] | None
+type DecisionRouteHook = Callable[[ModelContext, Message], DecisionRouteResult]
+type GeneralScanHook = Callable[[ModelContext], bool | None]
+type LineDiscipline = Literal["fifo", "lifo", "priority"]
+type LinePriorityKey = Callable[[Message], object]
+type DecisionSelection = Literal["round_robin", "fifo"]
 type InterarrivalSource = float | DistributionSource | Callable[[ModelContext], float]
 type PayloadSource = Mapping[str, object] | Message | Callable[[ModelContext], object]
 type ServiceSource = float | DistributionSource | Callable[[ModelContext, Message], object]
@@ -68,6 +89,15 @@ type ServiceSource = float | DistributionSource | Callable[[ModelContext, Messag
 def _identifier(value: object, *, label: str) -> str:
     if not isinstance(value, str) or _IDENTIFIER_RE.fullmatch(value) is None:
         raise AuthoringError(f"{label} must be a lowercase snake_case identifier, got {value!r}.")
+    return value
+
+
+def _list_name(value: object, *, label: str) -> str:
+    if not isinstance(value, str) or _LIST_NAME_RE.fullmatch(value) is None:
+        raise AuthoringError(
+            f"{label} must be a dotted identifier of letters, digits, and underscores, "
+            f"got {value!r}."
+        )
     return value
 
 
@@ -157,9 +187,12 @@ class Node:
 
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
         raise AuthoringError(
-            f"{type(self).__name__} is an abstract node definition; use Input, Resource, "
-            "Exit, or Autonomous."
+            f"{type(self).__name__} is an abstract node definition; use Input, Line, Gate, "
+            "Decision, Resource, Exit, General, or Autonomous."
         )
+
+    def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
+        return ()
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(name={self._name!r})"
@@ -313,6 +346,369 @@ class Input(Node):
         return KernelInputNode(self.name, on_activate=activate)
 
 
+class Line(Node):
+    """A queue-discipline node moving messages from its entry to internal list.
+
+    ``discipline`` is ``"fifo"`` (default), ``"lifo"``, or ``"priority"``.
+    Priority ordering uses ``priority_key(message)`` (ascending unless
+    ``descending=True``). ``entry_list`` and ``internal_list`` are explicit list
+    names; passing the same name to another node shares that kernel list for
+    every run without implicit aliasing.
+    """
+
+    __slots__ = (
+        "_descending",
+        "_discipline",
+        "_entry_list_name",
+        "_internal_list_name",
+        "_priority_key",
+    )
+
+    def __init__(
+        self,
+        name: str,
+        *,
+        discipline: LineDiscipline = "fifo",
+        priority_key: LinePriorityKey | None = None,
+        descending: bool = False,
+        entry_list: str | None = None,
+        internal_list: str | None = None,
+    ) -> None:
+        super().__init__(name)
+        if discipline not in ("fifo", "lifo", "priority"):
+            raise AuthoringError(
+                f"Line {name!r} discipline must be 'fifo', 'lifo', or 'priority', "
+                f"got {discipline!r}."
+            )
+        self._discipline: LineDiscipline = discipline
+        self._descending = _bool_flag(descending, label=f"Line {name!r} descending")
+        if priority_key is not None and not callable(priority_key):
+            raise AuthoringError(f"Line {name!r} priority_key must be callable.")
+        if discipline == "priority" and priority_key is None:
+            raise AuthoringError(
+                f"Line {name!r} priority discipline requires a priority_key callback."
+            )
+        self._priority_key = (
+            cast(
+                "LinePriorityKey",
+                _callback(priority_key, label=f"Line {name!r} priority_key"),
+            )
+            if priority_key is not None
+            else None
+        )
+        self._entry_list_name = (
+            _list_name(f"EL_{name}", label=f"Line {name!r} entry_list")
+            if entry_list is None
+            else _list_name(entry_list, label=f"Line {name!r} entry_list")
+        )
+        self._internal_list_name = (
+            _list_name(f"IL_{name}", label=f"Line {name!r} internal_list")
+            if internal_list is None
+            else _list_name(internal_list, label=f"Line {name!r} internal_list")
+        )
+        if self._entry_list_name == self._internal_list_name:
+            raise AuthoringError(
+                f"Line {name!r} entry_list and internal_list must have distinct names."
+            )
+
+    @property
+    def discipline(self) -> LineDiscipline:
+        """Configured queue discipline."""
+        return self._discipline
+
+    @property
+    def entry_list(self) -> str:
+        """Declared entry-list name."""
+        return self._entry_list_name
+
+    @property
+    def internal_list(self) -> str:
+        """Declared internal-list name."""
+        return self._internal_list_name
+
+    def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
+        return (
+            (self._entry_list_name, ListKind.ENTRY),
+            (self._internal_list_name, ListKind.INTERNAL),
+        )
+
+    def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
+        kernel_key: Callable[[KernelMessage], float | int] | None = None
+        if self._priority_key is not None:
+            user_key = self._priority_key
+
+            def key(kernel_message: KernelMessage) -> float | int:
+                view = session._wrap(kernel_message)  # pyright: ignore[reportPrivateUsage]
+                raw: object = user_key(view)
+                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                    raise AuthoringError(
+                        f"Line {self.name!r} priority_key must return a finite number, got {raw!r}."
+                    )
+                value = float(raw)
+                if not math.isfinite(value):
+                    raise AuthoringError(
+                        f"Line {self.name!r} priority_key must return a finite number, got {raw!r}."
+                    )
+                return value
+
+            kernel_key = key
+        return KernelLineNode(
+            self.name,
+            discipline=self._discipline,
+            priority_key=kernel_key,
+            descending=self._descending,
+            entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._entry_list_name, kind=ListKind.ENTRY
+            ),
+            internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._internal_list_name, kind=ListKind.INTERNAL
+            ),
+        )
+
+
+class Gate(Node):
+    """A stateful gate holding or passing messages in its entry list.
+
+    When open (default), scans route queued messages to successors. The optional
+    ``on_route(ctx, message)`` predicate can return ``False`` to hold the current
+    and later messages. Scheduled activation runs ``on_activate(ctx)`` and marks
+    the gate for scanning; use ``ctx.set_gate_open(...)``,
+    ``ctx.toggle_gate(...)``, or ``ctx.gate_is_open(...)`` to inspect or change
+    its state during a run.
+    """
+
+    __slots__ = ("_entry_list_name", "_initial_is_open", "_on_activate", "_on_route")
+
+    def __init__(
+        self,
+        name: str,
+        *,
+        is_open: bool = True,
+        entry_list: str | None = None,
+        on_route: GateRouteHook | None = None,
+        on_activate: ActivationHook | None = None,
+    ) -> None:
+        super().__init__(name)
+        self._initial_is_open = _bool_flag(is_open, label=f"Gate {name!r} is_open")
+        self._entry_list_name = (
+            _list_name(f"EL_{name}", label=f"Gate {name!r} entry_list")
+            if entry_list is None
+            else _list_name(entry_list, label=f"Gate {name!r} entry_list")
+        )
+        self._on_route = (
+            cast("GateRouteHook", _callback(on_route, label=f"Gate {name!r} on_route"))
+            if on_route is not None
+            else None
+        )
+        self._on_activate = (
+            cast(
+                "ActivationHook",
+                _callback(on_activate, label=f"Gate {name!r} on_activate"),
+            )
+            if on_activate is not None
+            else None
+        )
+
+    @property
+    def entry_list(self) -> str:
+        """Declared entry-list name."""
+        return self._entry_list_name
+
+    def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
+        return ((self._entry_list_name, ListKind.ENTRY),)
+
+    def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
+        kernel_route: Callable[[KernelNodeContext, KernelMessage], bool] | None = None
+        if self._on_route is not None:
+            user_route = self._on_route
+
+            def route(kernel_ctx: KernelNodeContext, kernel_message: KernelMessage) -> bool:
+                ctx = session._context(kernel_ctx, self)  # pyright: ignore[reportPrivateUsage]
+                view = session._wrap(kernel_message)  # pyright: ignore[reportPrivateUsage]
+                result: object = cast("object", user_route(ctx, view))
+                if type(result) is not bool:
+                    raise AuthoringError(f"Gate {self.name!r} on_route must return a bool.")
+                return result
+
+            kernel_route = route
+        kernel_activate: Callable[[KernelNodeContext], None] | None = None
+        if self._on_activate is not None:
+            user_activate = self._on_activate
+
+            def activate(kernel_ctx: KernelNodeContext) -> None:
+                ctx = session._context(kernel_ctx, self)  # pyright: ignore[reportPrivateUsage]
+                user_activate(ctx)
+
+            kernel_activate = activate
+        return KernelGateNode(
+            self.name,
+            is_open=self._initial_is_open,
+            entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._entry_list_name, kind=ListKind.ENTRY
+            ),
+            on_route=kernel_route,
+            on_activate=kernel_activate,
+        )
+
+
+class Decision(Node):
+    """A routing node with one entry list per predecessor.
+
+    Multi-input selection uses ``"round_robin"`` (default) or ``"fifo"`` (process
+    each predecessor list fully in predecessor order). ``on_route(ctx, message)``
+    may return an authoring node, a node name, an iterable of either, or ``None``
+    to use resolved successors. ``entry_list`` overrides the single-predecessor
+    list name; ``input_lists`` maps predecessor nodes/names to explicit list
+    names (for sharing with Line internal lists or other nodes).
+    """
+
+    __slots__ = (
+        "_entry_list_name",
+        "_input_list_names",
+        "_on_route",
+        "_selection",
+    )
+
+    def __init__(
+        self,
+        name: str,
+        *,
+        selection: DecisionSelection = "round_robin",
+        on_route: DecisionRouteHook | None = None,
+        entry_list: str | None = None,
+        input_lists: Mapping[Node | str, str] | None = None,
+    ) -> None:
+        super().__init__(name)
+        if selection not in ("round_robin", "fifo"):
+            raise AuthoringError(
+                f"Decision {name!r} selection must be 'round_robin' or 'fifo', got {selection!r}."
+            )
+        if entry_list is not None and input_lists is not None:
+            raise AuthoringError(
+                f"Decision {name!r} accepts either entry_list or input_lists, not both."
+            )
+        self._selection: DecisionSelection = selection
+        self._entry_list_name = (
+            None
+            if entry_list is None
+            else _list_name(entry_list, label=f"Decision {name!r} entry_list")
+        )
+        parsed_inputs: dict[Node | str, str] | None = None
+        if input_lists is not None:
+            raw_lists: object = cast("object", input_lists)
+            if not isinstance(raw_lists, Mapping):
+                raise AuthoringError(f"Decision {name!r} input_lists must be a mapping.")
+            parsed_inputs = {}
+            for source, list_name in cast("Mapping[object, object]", raw_lists).items():
+                if not isinstance(source, (Node, str)):
+                    raise AuthoringError(
+                        f"Decision {name!r} input_lists keys must be node objects or node names."
+                    )
+                if isinstance(source, str):
+                    _identifier(source, label=f"Decision {name!r} predecessor")
+                parsed_inputs[source] = _list_name(
+                    list_name, label=f"Decision {name!r} input_lists[{source!r}]"
+                )
+        self._input_list_names = parsed_inputs
+        self._on_route = (
+            cast("DecisionRouteHook", _callback(on_route, label=f"Decision {name!r} on_route"))
+            if on_route is not None
+            else None
+        )
+
+    @property
+    def selection(self) -> DecisionSelection:
+        """Configured multi-input selection policy."""
+        return self._selection
+
+    @property
+    def entry_list(self) -> str | None:
+        """Explicit single-predecessor entry-list name, or ``None``."""
+        return self._entry_list_name
+
+    @property
+    def input_lists(self) -> Mapping[Node | str, str]:
+        """Explicit predecessor-to-list-name mapping (copy)."""
+        return {} if self._input_list_names is None else dict(self._input_list_names)
+
+    def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
+        requirements: list[tuple[str, ListKind]] = []
+        if self._entry_list_name is not None:
+            requirements.append((self._entry_list_name, ListKind.ENTRY))
+        if self._input_list_names is not None:
+            requirements.extend(
+                (list_name, ListKind.ENTRY) for list_name in self._input_list_names.values()
+            )
+        return tuple(requirements)
+
+    def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
+        kernel_entry_list: MessageList | None = None
+        if self._entry_list_name is not None:
+            kernel_entry_list = session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._entry_list_name, kind=ListKind.ENTRY
+            )
+        kernel_input_lists: dict[str, MessageList] | None = None
+        if self._input_list_names is not None:
+            kernel_input_lists = {}
+            for source_ref, list_name in self._input_list_names.items():
+                source_id = session._resolve_node_name(  # pyright: ignore[reportPrivateUsage]
+                    source_ref
+                )
+                kernel_input_lists[source_id] = session._message_list(  # pyright: ignore[reportPrivateUsage]
+                    list_name, kind=ListKind.ENTRY
+                )
+        kernel_route: (
+            Callable[[KernelNodeContext, KernelMessage], str | Iterable[str] | None] | None
+        ) = None
+        if self._on_route is not None:
+            user_route = self._on_route
+
+            def route(
+                kernel_ctx: KernelNodeContext, kernel_message: KernelMessage
+            ) -> str | Iterable[str] | None:
+                ctx = session._context(kernel_ctx, self)  # pyright: ignore[reportPrivateUsage]
+                view = session._wrap(kernel_message)  # pyright: ignore[reportPrivateUsage]
+                result: object = cast("object", user_route(ctx, view))
+                if result is None:
+                    return None
+                if isinstance(result, (Node, str)):
+                    return session._resolve_node_name(  # pyright: ignore[reportPrivateUsage]
+                        result
+                    )
+                if isinstance(result, Iterable):
+                    targets: list[str] = []
+                    for target in cast("Iterable[object]", result):
+                        if not isinstance(target, (Node, str)):
+                            raise AuthoringError(
+                                f"Decision {self.name!r} on_route targets must be nodes "
+                                "or node names."
+                            )
+                        targets.append(
+                            session._resolve_node_name(  # pyright: ignore[reportPrivateUsage]
+                                target
+                            )
+                        )
+                    if not targets:
+                        raise AuthoringError(
+                            f"Decision {self.name!r} on_route must return at least one target "
+                            "or None."
+                        )
+                    return tuple(targets)
+                raise AuthoringError(
+                    f"Decision {self.name!r} on_route must return a node, node name, "
+                    f"iterable of targets, or None; got {result!r}."
+                )
+
+            kernel_route = route
+        return KernelDecisionNode(
+            self.name,
+            selection=self._selection,
+            on_route=kernel_route,
+            entry_list=kernel_entry_list,
+            input_lists=kernel_input_lists,
+        )
+
+
 class Resource(Node):
     """A capacity-constrained resource node.
 
@@ -323,7 +719,13 @@ class Resource(Node):
     ``ctx.stay(duration)``; it must do exactly one of the two.
     """
 
-    __slots__ = ("_capacity", "_service_distribution", "_service_time")
+    __slots__ = (
+        "_capacity",
+        "_entry_list_name",
+        "_internal_list_name",
+        "_service_distribution",
+        "_service_time",
+    )
 
     def __init__(
         self,
@@ -331,9 +733,25 @@ class Resource(Node):
         *,
         capacity: float = 1.0,
         service_time: ServiceSource = 0.0,
+        entry_list: str | None = None,
+        internal_list: str | None = None,
     ) -> None:
         super().__init__(name)
         self._capacity = _positive(capacity, label=f"Resource {name!r} capacity")
+        self._entry_list_name = (
+            _list_name(f"EL_{name}", label=f"Resource {name!r} entry_list")
+            if entry_list is None
+            else _list_name(entry_list, label=f"Resource {name!r} entry_list")
+        )
+        self._internal_list_name = (
+            _list_name(f"IL_{name}", label=f"Resource {name!r} internal_list")
+            if internal_list is None
+            else _list_name(internal_list, label=f"Resource {name!r} internal_list")
+        )
+        if self._entry_list_name == self._internal_list_name:
+            raise AuthoringError(
+                f"Resource {name!r} entry_list and internal_list must have distinct names."
+            )
         self._service_distribution: Distribution | None = None
         self._service_time: float | Callable[[ModelContext, Message], object] | None
         if callable(service_time):
@@ -356,6 +774,22 @@ class Resource(Node):
         """Resource capacity."""
         return self._capacity
 
+    @property
+    def entry_list(self) -> str:
+        """Declared entry-list name (share by passing it to another node)."""
+        return self._entry_list_name
+
+    @property
+    def internal_list(self) -> str:
+        """Declared internal-list name (share by passing it to another node)."""
+        return self._internal_list_name
+
+    def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
+        return (
+            (self._entry_list_name, ListKind.ENTRY),
+            (self._internal_list_name, ListKind.INTERNAL),
+        )
+
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
         distribution = self._service_distribution
         if distribution is not None:
@@ -376,12 +810,26 @@ class Resource(Node):
                 self.name,
                 capacity=self._capacity,
                 service_time=kernel_distribution_service,
+                entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                    self._entry_list_name, kind=ListKind.ENTRY
+                ),
+                internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                    self._internal_list_name, kind=ListKind.INTERNAL
+                ),
             )
 
         service = self._service_time
         if not callable(service):
             return KernelResourceNode(
-                self.name, capacity=self._capacity, service_time=cast("float", service)
+                self.name,
+                capacity=self._capacity,
+                service_time=cast("float", service),
+                entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                    self._entry_list_name, kind=ListKind.ENTRY
+                ),
+                internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                    self._internal_list_name, kind=ListKind.INTERNAL
+                ),
             )
 
         user_callback = service
@@ -407,25 +855,57 @@ class Resource(Node):
                 )
             return _non_negative(result, label=f"Resource {self.name!r} service_time return value")
 
-        return KernelResourceNode(self.name, capacity=self._capacity, service_time=kernel_service)
+        return KernelResourceNode(
+            self.name,
+            capacity=self._capacity,
+            service_time=kernel_service,
+            entry_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._entry_list_name, kind=ListKind.ENTRY
+            ),
+            internal_list=session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._internal_list_name, kind=ListKind.INTERNAL
+            ),
+        )
 
 
 class Exit(Node):
     """A node that processes messages and destroys them unless its hook routes them."""
 
-    __slots__ = ("_on_receive",)
+    __slots__ = ("_entry_list_name", "_on_receive")
 
-    def __init__(self, name: str, *, on_receive: ReceiveHook | None = None) -> None:
+    def __init__(
+        self,
+        name: str,
+        *,
+        on_receive: ReceiveHook | None = None,
+        entry_list: str | None = None,
+    ) -> None:
         super().__init__(name)
+        self._entry_list_name = (
+            _list_name(f"EL_{name}", label=f"Exit {name!r} entry_list")
+            if entry_list is None
+            else _list_name(entry_list, label=f"Exit {name!r} entry_list")
+        )
         self._on_receive = (
             cast("ReceiveHook", _callback(on_receive, label=f"Exit {name!r} on_receive"))
             if on_receive is not None
             else None
         )
 
+    @property
+    def entry_list(self) -> str:
+        """Declared entry-list name (share by passing it to another node)."""
+        return self._entry_list_name
+
+    def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
+        return ((self._entry_list_name, ListKind.ENTRY),)
+
     def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
+        entry_list = session._message_list(  # pyright: ignore[reportPrivateUsage]
+            self._entry_list_name, kind=ListKind.ENTRY
+        )
         if self._on_receive is None:
-            return KernelExitNode(self.name)
+            return KernelExitNode(self.name, entry_list=entry_list)
         user_callback = self._on_receive
 
         def kernel_receive(kernel_ctx: KernelNodeContext, kernel_message: KernelMessage) -> None:
@@ -433,7 +913,121 @@ class Exit(Node):
             view = session._wrap(kernel_message)  # pyright: ignore[reportPrivateUsage]
             user_callback(ctx, view)
 
-        return KernelExitNode(self.name, on_receive=kernel_receive)
+        return KernelExitNode(self.name, on_receive=kernel_receive, entry_list=entry_list)
+
+
+class General(Node):
+    """A user-programmed node with explicit optional lists.
+
+    General nodes receive no implicit entry or internal list and never alias
+    lists with successors. Pass explicit list names to ``entry_list`` and/or
+    ``internal_list``; using the same name on another node shares that list
+    explicitly. ``on_scan(ctx)`` runs when the node is marked dirty (returning
+    ``True`` requests another scan of this node); ``on_activate(ctx)`` runs on
+    scheduled activation.
+    """
+
+    __slots__ = ("_entry_list_name", "_internal_list_name", "_on_activate", "_on_scan")
+
+    def __init__(
+        self,
+        name: str,
+        *,
+        entry_list: str | None = None,
+        internal_list: str | None = None,
+        on_scan: GeneralScanHook | None = None,
+        on_activate: ActivationHook | None = None,
+    ) -> None:
+        super().__init__(name)
+        self._entry_list_name = (
+            None
+            if entry_list is None
+            else _list_name(entry_list, label=f"General {name!r} entry_list")
+        )
+        self._internal_list_name = (
+            None
+            if internal_list is None
+            else _list_name(internal_list, label=f"General {name!r} internal_list")
+        )
+        if self._entry_list_name is not None and self._entry_list_name == self._internal_list_name:
+            raise AuthoringError(
+                f"General {name!r} entry_list and internal_list must have distinct names."
+            )
+        self._on_scan = (
+            cast("GeneralScanHook", _callback(on_scan, label=f"General {name!r} on_scan"))
+            if on_scan is not None
+            else None
+        )
+        self._on_activate = (
+            cast(
+                "ActivationHook",
+                _callback(on_activate, label=f"General {name!r} on_activate"),
+            )
+            if on_activate is not None
+            else None
+        )
+
+    @property
+    def entry_list(self) -> str | None:
+        """Explicit entry-list name, or ``None``."""
+        return self._entry_list_name
+
+    @property
+    def internal_list(self) -> str | None:
+        """Explicit internal-list name, or ``None``."""
+        return self._internal_list_name
+
+    def _list_requirements(self) -> tuple[tuple[str, ListKind], ...]:
+        requirements: list[tuple[str, ListKind]] = []
+        if self._entry_list_name is not None:
+            requirements.append((self._entry_list_name, ListKind.ENTRY))
+        if self._internal_list_name is not None:
+            requirements.append((self._internal_list_name, ListKind.INTERNAL))
+        return tuple(requirements)
+
+    def _build_kernel_node(self, session: SimulationSession) -> KernelNode:
+        entry_list = (
+            None
+            if self._entry_list_name is None
+            else session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._entry_list_name, kind=ListKind.ENTRY
+            )
+        )
+        internal_list = (
+            None
+            if self._internal_list_name is None
+            else session._message_list(  # pyright: ignore[reportPrivateUsage]
+                self._internal_list_name, kind=ListKind.INTERNAL
+            )
+        )
+        kernel_scan: Callable[[KernelNodeContext], bool | None] | None = None
+        if self._on_scan is not None:
+            user_scan = self._on_scan
+
+            def scan(kernel_ctx: KernelNodeContext) -> bool | None:
+                ctx = session._context(kernel_ctx, self)  # pyright: ignore[reportPrivateUsage]
+                result: object = cast("object", user_scan(ctx))
+                if result is not None and type(result) is not bool:
+                    raise AuthoringError(f"General {self.name!r} on_scan must return bool or None.")
+                return result
+
+            kernel_scan = scan
+        kernel_activate: Callable[[KernelNodeContext], None] | None = None
+        if self._on_activate is not None:
+            user_activate = self._on_activate
+
+            def activate(kernel_ctx: KernelNodeContext) -> None:
+                ctx = session._context(kernel_ctx, self)  # pyright: ignore[reportPrivateUsage]
+                user_activate(ctx)
+
+            kernel_activate = activate
+        return KernelGeneralNode(
+            self.name,
+            entry_list=entry_list,
+            internal_list=internal_list,
+            on_scan=kernel_scan,
+            on_activate=kernel_activate,
+        )
 
 
 class Autonomous(Node):
@@ -668,20 +1262,84 @@ class ModelContext:
         )
 
     def queue_length(self, node: Node | str) -> int:
-        """Return the number of messages currently waiting in a node's entry list.
+        """Return the number of messages waiting in a node's entry list(s).
 
         For a Resource node this is its waiting queue (``EL_<name>``), excluding
-        messages already in service. Exit nodes return their entry-list length.
+        messages already in service. Line, Gate, Exit, and General nodes return
+        their entry-list length; a Decision node returns the sum across its
+        per-predecessor lists. Use :meth:`list_length` for internal or shared
+        lists by name.
         """
         name = self._resolve_target(node)
         runtime = self._session._runtime  # pyright: ignore[reportPrivateUsage]
         if runtime is None:
             raise AuthoringError("Simulation session is closed.")
         kernel_node = runtime.get_node(name)
-        entry_list = kernel_node.entry_list
-        if entry_list is None:
+        entry_lists = kernel_node.entry_lists
+        if not entry_lists:
             raise AuthoringError(f"Node {name!r} has no entry list.")
-        return len(entry_list)
+        return sum(len(entry_list) for entry_list in entry_lists)
+
+    def list_length(self, list_name: str) -> int:
+        """Return the current length of a kernel message list by name."""
+        return len(self._session._get_list(list_name))  # pyright: ignore[reportPrivateUsage]
+
+    def list_messages(self, list_name: str) -> tuple[Message, ...]:
+        """Return live typed views of messages in a kernel list, in list order."""
+        message_list = self._session._get_list(list_name)  # pyright: ignore[reportPrivateUsage]
+        return tuple(
+            self._session._wrap(message)  # pyright: ignore[reportPrivateUsage]
+            for message in message_list.messages()
+        )
+
+    def take_message(self, list_name: str, index: int = 0) -> Message | None:
+        """Remove and return a live message from a kernel list, or ``None`` if empty.
+
+        The list is resolved by its explicit name (for example ``EL_batch`` or a
+        shared list). ``index`` addresses messages in current list order.
+        """
+        raw_index: object = cast("object", index)
+        if isinstance(raw_index, bool) or not isinstance(raw_index, int):
+            raise AuthoringError(f"Message index must be an integer, got {index!r}.")
+        message_list = self._session._get_list(list_name)  # pyright: ignore[reportPrivateUsage]
+        messages = message_list.messages()
+        if not messages:
+            return None
+        if index < 0 or index >= len(messages):
+            raise AuthoringError(
+                f"Message index {index} is out of range for list {list_name!r} "
+                f"with {len(messages)} message(s)."
+            )
+        message = message_list.remove(messages[index], at_time=self.now)
+        return self._session._wrap(message)  # pyright: ignore[reportPrivateUsage]
+
+    def _runtime_node(self, node: Node | str | None) -> KernelNode:
+        target = self._node.name if node is None else self._resolve_target(node)
+        runtime = self._session._runtime  # pyright: ignore[reportPrivateUsage]
+        if runtime is None:
+            raise AuthoringError("Simulation session is closed.")
+        return runtime.get_node(target)
+
+    def _gate_node(self, node: Node | str | None) -> KernelGateNode:
+        kernel_node = self._runtime_node(node)
+        if not isinstance(kernel_node, KernelGateNode):
+            raise AuthoringError(f"Node {kernel_node.id!r} is not a Gate node.")
+        return kernel_node
+
+    def gate_is_open(self, node: Node | str | None = None) -> bool:
+        """Return the current open state of a Gate node (default: current node)."""
+        return self._gate_node(node).is_open
+
+    def set_gate_open(self, is_open: bool, node: Node | str | None = None) -> None:
+        """Set a Gate node's open state and mark it for scanning."""
+        validated = _bool_flag(is_open, label="Gate is_open")
+        self._gate_node(node).is_open = validated
+
+    def toggle_gate(self, node: Node | str | None = None) -> bool:
+        """Toggle a Gate node's state and return the new state."""
+        gate = self._gate_node(node)
+        gate.toggle()
+        return gate.is_open
 
     def get_metric(self, name: str, default: MetricValue = None) -> MetricValue:
         """Return a current result metric value, or ``default`` when absent."""
@@ -806,8 +1464,14 @@ class Model:
 
     def add(self, node: NodeT) -> NodeT:
         """Add a node definition and return it for inline use."""
-        if not isinstance(node, (Input, Resource, Exit, Autonomous)):
-            raise AuthoringError("Model.add() requires Input, Resource, Exit, or Autonomous.")
+        if not isinstance(
+            node,
+            (Input, Line, Gate, Decision, Resource, Exit, General, Autonomous),
+        ):
+            raise AuthoringError(
+                "Model.add() requires Input, Line, Gate, Decision, Resource, Exit, "
+                "General, or Autonomous."
+            )
         if node._model is not None:  # pyright: ignore[reportPrivateUsage]
             raise AuthoringError(
                 f"Node {node.name!r} already belongs to a model and cannot be reused."
@@ -855,14 +1519,14 @@ class Model:
     ) -> Model:
         """Schedule an initial activation applied at the start of every run.
 
-        Only Input and Autonomous nodes can be activated this way. May be called
-        multiple times for different nodes or times.
+        Only Input, Gate, General, and Autonomous nodes can be activated this way.
+        May be called multiple times for different nodes or times.
         """
         target = self._resolve_node_ref(node)
-        if not isinstance(target, (Input, Autonomous)):
+        if not isinstance(target, (Input, Gate, General, Autonomous)):
             raise AuthoringError(
                 f"Node {target.name!r} cannot be activated by a scheduled event; only "
-                "Input and Autonomous nodes accept initial activations."
+                "Input, Gate, General, and Autonomous nodes accept initial activations."
             )
         try:
             activation_time = coerce_time(at, name="at")
@@ -909,12 +1573,34 @@ class Model:
                     raise AuthoringError(
                         f"Connection from {source!r} references unknown node {target!r}."
                     )
+        predecessor_counts = {node.name: 0 for node in self._nodes_order}
+        for index, node in enumerate(self._nodes_order):
+            explicit_targets = self._connections.get(node.name)
+            if explicit_targets is not None:
+                targets = explicit_targets
+            elif index + 1 < len(self._nodes_order):
+                targets = (self._nodes_order[index + 1].name,)
+            else:
+                targets = ()
+            for target in targets:
+                if target in predecessor_counts:
+                    predecessor_counts[target] += 1
+        for node in self._nodes_order:
+            if isinstance(node, Decision):
+                if node._entry_list_name is not None and predecessor_counts[node.name] != 1:  # pyright: ignore[reportPrivateUsage]
+                    raise AuthoringError(
+                        f"Decision {node.name!r} entry_list requires exactly one predecessor; "
+                        "use input_lists for multiple predecessors."
+                    )
+                if node._input_list_names is not None:  # pyright: ignore[reportPrivateUsage]
+                    for source_ref in node._input_list_names:  # pyright: ignore[reportPrivateUsage]
+                        self._resolve_node_ref(source_ref)
         for activation in self._initial_activations:
             node = self._nodes_by_name.get(activation.node_name)
-            if node is None or not isinstance(node, (Input, Autonomous)):
+            if node is None or not isinstance(node, (Input, Gate, General, Autonomous)):
                 raise AuthoringError(
                     f"Initial activation target {activation.node_name!r} is not an "
-                    "Input or Autonomous node in this model."
+                    "Input, Gate, General, or Autonomous node in this model."
                 )
 
     def validate(self) -> None:
@@ -967,7 +1653,9 @@ class SimulationSession:
         "_builder",
         "_cleanup",
         "_closed",
+        "_list_kinds",
         "_message_classes",
+        "_message_lists",
         "_message_specs",
         "_model",
         "_ran",
@@ -1015,6 +1703,14 @@ class SimulationSession:
         self._builder = ResultBuilder(metadata={"model": model.name, "seed": validated_seed})
         self._random = RandomStreams(validated_seed)
         self._authoring_by_name = {node.name: node for node in model.nodes}
+        list_kinds: dict[str, ListKind] = {}
+        for node in model.nodes:
+            for list_name, kind in node._list_requirements():  # pyright: ignore[reportPrivateUsage]
+                existing_kind = list_kinds.get(list_name)
+                if existing_kind is None or kind is ListKind.ENTRY:
+                    list_kinds[list_name] = kind
+        self._list_kinds = list_kinds
+        self._message_lists: dict[str, MessageList] = {}
 
         message_classes: dict[str, type[Message]] = {}
         message_specs: list[MessageSpec] = []
@@ -1037,30 +1733,32 @@ class SimulationSession:
             node._build_kernel_node(self)  # pyright: ignore[reportPrivateUsage]
             for node in model.nodes
         )
-        trackers: list[QueueStats | ResourceStats | ExitStats] = []
-        for node in model.nodes:
-            if isinstance(node, Resource):
-                trackers.extend(
-                    (
-                        QueueStats(f"EL_{node.name}"),
-                        QueueStats(f"IL_{node.name}"),
-                        ResourceStats(node.name),
-                    )
-                )
-            elif isinstance(node, Exit):
-                trackers.extend(
-                    (
-                        QueueStats(f"EL_{node.name}"),
-                        ExitStats(node.name),
-                    )
-                )
-        self._trackers = trackers
+        self._trackers = []
         self._runtime = NetworkRuntime(
             nodes=kernel_nodes,
             messages=message_specs,
             connections=model.connections,
-            observers=(*trackers, *user_observers),
         )
+        trackers: list[QueueStats | ResourceStats | ExitStats] = []
+        seen_lists: set[int] = set()
+        for kernel_node in kernel_nodes:
+            for message_list in (
+                *kernel_node.entry_lists,
+                *kernel_node.internal_lists,
+            ):
+                if id(message_list) in seen_lists:
+                    continue
+                seen_lists.add(id(message_list))
+                trackers.append(QueueStats(message_list.name))
+            if isinstance(kernel_node, KernelResourceNode):
+                trackers.append(ResourceStats(kernel_node.id))
+            elif isinstance(kernel_node, KernelExitNode):
+                trackers.append(ExitStats(kernel_node.id))
+        self._trackers = trackers
+        for tracker in trackers:
+            self._runtime.add_observer(tracker)
+        for observer in user_observers:
+            self._runtime.add_observer(observer)
         for activation in model._initial_activations:  # pyright: ignore[reportPrivateUsage]
             self._runtime.schedule_activation(
                 activation.node_name,
@@ -1128,6 +1826,24 @@ class SimulationSession:
         allow_stay: bool = False,
     ) -> ModelContext:
         return ModelContext(self, kernel_ctx, node, allow_stay=allow_stay)
+
+    def _message_list(self, name: str, *, kind: ListKind) -> MessageList:
+        existing = self._message_lists.get(name)
+        if existing is not None:
+            return existing
+        resolved_kind = self._list_kinds.get(name, kind)
+        message_list = MessageList(name, kind=resolved_kind)
+        self._message_lists[name] = message_list
+        return message_list
+
+    def _get_list(self, name: str) -> MessageList:
+        runtime = self._runtime
+        if runtime is None:
+            raise AuthoringError("Simulation session is closed.")
+        try:
+            return runtime.get_list(name)
+        except KeyError as exc:
+            raise AuthoringError(f"Unknown message list {name!r}.") from exc
 
     def _wrap(self, kernel_message: KernelMessage) -> Message:
         message_cls = self._message_classes.get(kernel_message.message_type)

@@ -72,7 +72,10 @@ def test_model_add_errors() -> None:
         model.add(gx.Exit("exit"))
     with pytest.raises(AuthoringError, match="already belongs"):
         gx.Model("other").add(node)
-    with pytest.raises(AuthoringError, match="requires Input, Resource, Exit, or Autonomous"):
+    with pytest.raises(
+        AuthoringError,
+        match="requires Input, Line, Gate, Decision, Resource, Exit, General, or Autonomous",
+    ):
         model.add(cast("Any", gx.Node("abstract")))
     with pytest.raises(AuthoringError, match="snake_case"):
         gx.Model("Bad-Name")

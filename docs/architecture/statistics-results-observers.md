@@ -82,6 +82,9 @@ list.
 Trackers must observe the list from an empty initial state. Out-of-order event
 times/sequences, conflicting list kinds, duplicate entries, or exits without a
 recorded entry raise `StatisticsError`. Events for other lists are ignored.
+The authoring session creates one `QueueStats` tracker for every unique entry and
+internal list of every node (Line, Gate, Decision, Resource, Exit, and General
+with explicit lists), deduplicating explicitly shared `MessageList` objects.
 
 ### `ResourceStats(node_id, capacity=None, start_time=0.0)`
 
