@@ -52,6 +52,11 @@ Sequence, structure, and statistical validity matter more than reproducing
 legacy implementation details. Intentional differences from GLIDER are recorded
 in the example catalogue and relevant ADRs.
 
+## Specification
+
+The immutable model and experiment specification objects are documented in
+[Model specification v0.1](model-spec.md).
+
 ## Related decisions
 
 - [ADR-0002: Core and extension boundary](adr/0002-core-extension-boundary.md)
