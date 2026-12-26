@@ -40,6 +40,18 @@ class ResourceEvent:
 
 
 @dataclass(frozen=True, slots=True)
+class ResourceCapacityEvent:
+    """Immutable snapshot of a resource capacity update."""
+
+    node_id: str
+    time: float
+    old_capacity: float
+    new_capacity: float
+    in_use: float
+    available: float
+
+
+@dataclass(frozen=True, slots=True)
 class ExitEvent:
     """Immutable snapshot of a message processed by an Exit node."""
 
@@ -52,7 +64,7 @@ class ExitEvent:
     sojourn_time: float
 
 
-type Observation = ListEvent | ResourceEvent | ExitEvent
+type Observation = ListEvent | ResourceEvent | ResourceCapacityEvent | ExitEvent
 
 
 class Observer(Protocol):

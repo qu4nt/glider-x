@@ -30,7 +30,12 @@ from gliderx.kernel.messages import (
     MessageList,
     RoutingPosition,
 )
-from gliderx.kernel.observers import ExitEvent, ResourceEvent, ResourceEventKind
+from gliderx.kernel.observers import (
+    ExitEvent,
+    ResourceCapacityEvent,
+    ResourceEvent,
+    ResourceEventKind,
+)
 from gliderx.kernel.scheduler import EventHandle
 from gliderx.spec.model import NodeKind
 
@@ -361,6 +366,20 @@ class NodeContext:
         if target == self._node.id:
             self._self_deactivated = True
         return cancelled
+
+    def resource_capacity(self, node_id: str | None = None) -> float:
+        """Return a Resource node's current capacity (default: current node)."""
+        target = self._node if node_id is None else self._network.get_node(node_id)
+        if not isinstance(target, ResourceNode):
+            raise NodeStateError(f"Node {target.id!r} is not a Resource node.")
+        return target.capacity
+
+    def set_resource_capacity(self, capacity: float, node_id: str | None = None) -> None:
+        """Update a Resource node's capacity and mark it for rescanning."""
+        target = self._node if node_id is None else self._network.get_node(node_id)
+        if not isinstance(target, ResourceNode):
+            raise NodeStateError(f"Node {target.id!r} is not a Resource node.")
+        target.set_capacity(capacity)
 
     def create(self, message_type: str, payload: Mapping[str, object] | None = None) -> Message:
         """Create a message at the current simulation time."""
@@ -1249,6 +1268,36 @@ class ResourceNode(Node):
     def capacity(self) -> float:
         """Total resource capacity."""
         return self._capacity
+
+    @capacity.setter
+    def capacity(self, value: float) -> None:
+        self.set_capacity(value)
+
+    def set_capacity(self, value: float) -> None:
+        """Update resource capacity, preserving active allocations.
+
+        Increasing capacity marks the resource dirty so queued requests can be
+        admitted; decreasing it prevents new admissions until capacity frees.
+        A ``ResourceCapacityEvent`` is published when the runtime is attached.
+        """
+        new_capacity = _coerce_capacity(value)
+        old_capacity = self._capacity
+        if new_capacity == old_capacity:
+            return
+        self._capacity = new_capacity
+        if self._network is None:
+            return
+        self._network._publish(  # pyright: ignore[reportPrivateUsage]
+            ResourceCapacityEvent(
+                node_id=self.id,
+                time=self._network.now,
+                old_capacity=old_capacity,
+                new_capacity=new_capacity,
+                in_use=self._in_use,
+                available=self.available,
+            )
+        )
+        self._network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
 
     @property
     def in_use(self) -> float:
