@@ -25,9 +25,9 @@ reviewable steps with a human maintainer in the loop.
 
 Pull requests must pass the required CI checks: linting, typing, docs/package
 build, and tests on Ubuntu and Windows with Python 3.12 and 3.14. macOS tests
-are optional because GitHub-hosted macOS runners are often unavailable for pull
-requests; they run on pushes to `main` and can be started manually with
-`workflow_dispatch`.
+run in a separate, optional workflow on pushes to `main`, on a weekly schedule,
+and on manual `workflow_dispatch` runs. They are not required for pull requests
+because GitHub-hosted macOS runners are often unavailable for PR checks.
 
 Architecture decisions that affect the kernel, model specification, statistics,
 or extension contracts require an ADR under `docs/architecture/adr/` before or

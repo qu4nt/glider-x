@@ -18,9 +18,9 @@ uv run zensical build --strict
 ## CI checks
 
 Pull requests require the lint/type/docs/package job and the Ubuntu and Windows
-test jobs for Python 3.12 and 3.14. macOS tests are optional for pull requests
-because hosted macOS runners are frequently unavailable; they run on pushes to
-`main` and on manual `workflow_dispatch` runs.
+test jobs for Python 3.12 and 3.14. macOS tests run in a separate, optional workflow on pushes to `main`, on a
+weekly schedule, and on manual `workflow_dispatch` runs. They are not required
+for pull requests because hosted macOS runners are frequently unavailable.
 
 ## Human review
 
