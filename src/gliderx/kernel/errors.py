@@ -65,3 +65,39 @@ class ReactionLimitError(ReactionLoopError):
 
 class ReactionStateError(KernelError):
     """Raised when a reaction state key cannot be hashed for cycle detection."""
+
+
+class MessageError(KernelError):
+    """Base class for message and message-list errors."""
+
+
+class MessageSchemaError(MessageError):
+    """Raised when a message schema cannot be registered."""
+
+
+class MessageValidationError(MessageError):
+    """Raised when a message payload or field value violates its schema."""
+
+    def __init__(self, message: str, *, field: str | None = None) -> None:
+        self.field = field
+        super().__init__(message)
+
+
+class UnknownMessageTypeError(MessageError):
+    """Raised when creating a message with a type that is not registered."""
+
+
+class DuplicateMessageTypeError(MessageError):
+    """Raised when registering a message schema twice."""
+
+
+class ForeignMessageError(MessageError):
+    """Raised when copying a message through a different factory."""
+
+
+class MessageOwnershipError(MessageError):
+    """Raised when a message already belongs to a different live list."""
+
+
+class MessageNotInListError(MessageError):
+    """Raised when removing a message that is not present in a list."""

@@ -2,14 +2,32 @@
 
 from gliderx.kernel.clock import SimulationClock
 from gliderx.kernel.errors import (
+    DuplicateMessageTypeError,
+    ForeignMessageError,
     InvalidPriorityError,
     InvalidTimeError,
     KernelError,
+    MessageError,
+    MessageNotInListError,
+    MessageOwnershipError,
+    MessageSchemaError,
+    MessageValidationError,
     ReactionCycleError,
     ReactionLimitError,
     ReactionLoopError,
     ReactionStateError,
     SchedulerError,
+    UnknownMessageTypeError,
+)
+from gliderx.kernel.messages import (
+    ListEvent,
+    ListEventCallback,
+    ListEventKind,
+    ListKind,
+    Message,
+    MessageFactory,
+    MessageId,
+    MessageList,
 )
 from gliderx.kernel.reaction import (
     DEFAULT_MAX_REACTION_ITERATIONS,
@@ -28,12 +46,27 @@ from gliderx.kernel.trace import TraceCallback, TraceKind, TraceRecord
 
 __all__ = [
     "DEFAULT_MAX_REACTION_ITERATIONS",
+    "DuplicateMessageTypeError",
     "EventAction",
     "EventHandle",
     "EventStatus",
+    "ForeignMessageError",
     "InvalidPriorityError",
     "InvalidTimeError",
     "KernelError",
+    "ListEvent",
+    "ListEventCallback",
+    "ListEventKind",
+    "ListKind",
+    "Message",
+    "MessageError",
+    "MessageFactory",
+    "MessageId",
+    "MessageList",
+    "MessageNotInListError",
+    "MessageOwnershipError",
+    "MessageSchemaError",
+    "MessageValidationError",
     "ReactionCycleError",
     "ReactionGuard",
     "ReactionLimitError",
@@ -48,4 +81,5 @@ __all__ = [
     "TraceCallback",
     "TraceKind",
     "TraceRecord",
+    "UnknownMessageTypeError",
 ]
