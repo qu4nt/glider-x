@@ -23,6 +23,12 @@ reviewable steps with a human maintainer in the loop.
 6. Wait for review. Maintainers merge pull requests; do not push directly to
    `main`.
 
+Pull requests must pass the required CI checks: linting, typing, docs/package
+build, and tests on Ubuntu and Windows with Python 3.12 and 3.14. macOS tests
+are optional because GitHub-hosted macOS runners are often unavailable for pull
+requests; they run on pushes to `main` and can be started manually with
+`workflow_dispatch`.
+
 Architecture decisions that affect the kernel, model specification, statistics,
 or extension contracts require an ADR under `docs/architecture/adr/` before or
 alongside implementation.
