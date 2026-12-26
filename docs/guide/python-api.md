@@ -61,9 +61,9 @@ exit sojourn statistics.
 `Model(name, description="")` owns an ordered list of nodes and optional explicit
 connections.
 
-- `model.add(node)` adds `Input`, `Resource`, `Exit`, or `Autonomous` and returns
-  it. Node names and model names must be lowercase snake_case identifiers. A node
-  instance can belong to only one model.
+- `model.add(node)` adds `Input`, `Line`, `Gate`, `Decision`, `Resource`, `Exit`,
+  `General`, or `Autonomous` and returns it. Node names and model names must be
+  lowercase snake_case identifiers. A node instance can belong to only one model.
 - `model.connect(source, *targets)` sets explicit successors for a source and
   returns the model for chaining. It may be called once per source. An empty
   target list explicitly removes successors. Targets may be node objects or node
@@ -71,8 +71,8 @@ connections.
 - Nodes without an explicit `connect` entry use the next node in declaration
   order as their default successor. The last unlisted node has no successors.
 - `model.activate(node, at=0.0, priority=0, label=None)` records an initial
-  activation applied at the start of every run. It applies to `Input` and
-  `Autonomous` nodes only and may be called multiple times.
+  activation applied at the start of every run. It applies to `Input`, `Gate`,
+  `General`, and `Autonomous` nodes and may be called multiple times.
 - `model.validate()` checks structural validity without executing callbacks.
 
 Configuration errors are raised early with `AuthoringError`: invalid names,
@@ -80,6 +80,14 @@ invalid capacities/service times, bad callback arguments, bad static payloads,
 unknown connection targets, duplicate connections, or invalid run settings.
 
 ## Nodes
+
+Every message-receiving node accepts an optional explicit list name (`entry_list`,
+and `internal_list` where the node has one). Passing the same list name to
+multiple nodes shares one kernel `MessageList` per run; for example
+`gx.Resource(..., entry_list=line.internal_list)` explicitly connects a Line's
+internal list to a Resource's entry list. Lists are never inferred from
+successors or node types. Authoring node `.entry_list` / `.internal_list`
+properties return the declared list names.
 
 ### Input
 
@@ -111,9 +119,70 @@ Hook mode, `gx.Input("name", on_activate=handler)`, gives full control to
 Declarative options, including `on_arrival`, cannot be combined with
 `on_activate`.
 
+### Line
+
+`gx.Line(name, discipline="fifo", priority_key=None, descending=False,
+entry_list=None, internal_list=None)` moves messages from its entry list
+`EL_<name>` to its internal list `IL_<name>` during scans.
+
+- `discipline="fifo"` preserves FIFO arrival order (default).
+- `discipline="lifo"` inserts each newly scanned message at the front of the
+  internal list.
+- `discipline="priority"` requires `priority_key(message) -> number` and keeps
+  the internal list stably sorted (ascending by default; `descending=True`
+  reverses). Priority keys must be finite numbers.
+- The Line never routes automatically. Share `line.internal_list` explicitly
+  with a successor's `entry_list` to let that successor consume the queue.
+- Both lists are exposed as `queue.EL_<name>.*` / `queue.IL_<name>.*` metrics
+  unless sharing gives the list another explicit name.
+
+### Gate
+
+`gx.Gate(name, is_open=True, entry_list=None, on_route=None, on_activate=None)`
+holds messages in `EL_<name>` while closed and routes them FIFO to successors
+while open.
+
+```python
+gate = gx.Gate(
+    "gate",
+    is_open=False,
+    on_route=lambda ctx, patient: patient.priority >= 2,
+    on_activate=lambda ctx: ctx.toggle_gate(),
+)
+model.activate(gate, at=10.0)
+```
+
+- `on_route(ctx, message) -> bool` is an optional predicate; `False` holds the
+  current and later messages for that scan.
+- Gate state is per run. Inspect and change it from callbacks with
+  `ctx.gate_is_open(node=None)`, `ctx.set_gate_open(bool, node=None)`, and
+  `ctx.toggle_gate(node=None)`; `node=None` targets the current node.
+- `Gate` supports scheduled activations; `on_activate(ctx)` runs first, then the
+  gate is marked for scanning.
+
+### Decision
+
+`gx.Decision(name, selection="round_robin", on_route=None, entry_list=None,
+input_lists=None)` routes selected messages to successors and has one entry list
+per predecessor.
+
+- Default list names are `EL_<name>` for one predecessor and
+  `EL_<name>.<predecessor>` for multiple predecessors. Use `entry_list` to share
+  a single-predecessor list or `input_lists={predecessor_node_or_name:
+  list_name}` to share per-predecessor lists (for example with a Line's internal
+  list).
+- `selection="round_robin"` (default) takes one message per non-empty
+  predecessor list in predecessor order until snapshots drain;
+  `selection="fifo"` drains each predecessor list in predecessor order.
+- `on_route(ctx, message)` returns an authoring node, a node name, an iterable of
+  targets, or `None` for resolved successors. Multiple targets receive copies.
+- Invalid return types raise `AuthoringError`; missing predecessors/targets are
+  validated by `model.validate()` and the runtime.
+
 ### Resource
 
-`gx.Resource(name, capacity=1.0, service_time=0.0)` validates capacity as a
+`gx.Resource(name, capacity=1.0, service_time=0.0, entry_list=None,
+internal_list=None)` validates capacity as a
 positive finite number and service time as a non-negative finite number,
 declarative `Distribution`, or callback. When given a distribution, the default
 serve behavior samples it from the resource's node-keyed RNG stream. In a
@@ -126,10 +195,42 @@ Messages wait in `EL_<name>`, are admitted while capacity remains, occupy
 
 ### Exit
 
-`gx.Exit(name, on_receive=None)` receives typed messages in FIFO order. Without
+`gx.Exit(name, on_receive=None, entry_list=None)` receives typed messages in
+FIFO order. Without
 a hook messages are destroyed. A hook `(ctx, message)` may call
 `ctx.send(message)` to forward the current live message, or create and route new
 messages; otherwise the current message is dropped after the callback.
+
+### General
+
+`gx.General(name, entry_list=None, internal_list=None, on_scan=None,
+on_activate=None)` is a user-programmed node executed during scans and scheduled
+activations. It has no implicit lists: pass explicit list names for an entry
+list and/or internal list, and sharing happens only when another node uses the
+same name.
+
+```python
+def scan(ctx: gx.ModelContext) -> None:
+    while (message := ctx.take_message("shared_buffer")) is not None:
+        ctx.send(message)
+
+
+general = gx.General(
+    "handler",
+    entry_list="shared_buffer",
+    internal_list="private_pool",
+    on_scan=scan,
+)
+```
+
+- `on_scan(ctx)` runs when the node is marked dirty. Return `None` or `False` to
+  finish; return `True` to request another scan of the node in the same reaction
+  phase (bounded by the reaction guard). Other return values raise
+  `AuthoringError`.
+- `on_activate(ctx)` runs on scheduled activation, after which the node is
+  marked for scanning.
+- Message-list helpers on `ModelContext` (`list_length`, `list_messages`,
+  `take_message`) provide explicit list access without private kernel imports.
 
 ### Autonomous
 
@@ -233,16 +334,21 @@ Every authoring callback receives `ModelContext`:
 | `schedule_after(delay, node=None, priority=0, label=None)` | Schedule an activation relative to now; default target is the current node. |
 | `schedule_activation(at, node=None, priority=0, label=None)` | Schedule an activation at absolute simulation time. |
 | `stay(duration)` | Declare the service duration once inside a Resource `service_time` callback. |
-| `queue_length(node)` | Current number of messages waiting in a node's entry list (for a Resource, its waiting queue `EL_<name>`; excludes messages in service). |
+| `queue_length(node)` | Current number of messages waiting in a node's entry list (for a Resource, its waiting queue `EL_<name>` excluding messages in service; for a Decision, the total across its per-predecessor lists). |
+| `list_length(list_name)` | Current length of any kernel message list by explicit name. |
+| `list_messages(list_name)` | Live typed views of messages in a named list, in list order. |
+| `take_message(list_name, index=0)` | Remove and return a live typed message from a named list, or `None` when empty. |
+| `gate_is_open(node=None)` / `set_gate_open(bool, node=None)` / `toggle_gate(node=None)` | Inspect or change Gate state during a run; `node=None` targets the current node. |
 | `set_metric(name, value, unit=None, description="")` | Add or replace a scalar result metric. |
 | `get_metric(name, default=None)` | Read the current value of a result metric. |
 | `increment_metric(name, amount=1, initial=0, unit=None, description=None)` | Increment a numeric metric (starting from `initial` if absent), preserving existing unit/description unless replaced. |
 | `observe(name, value, at_time=None, unit=None, description="")` | Append a numeric trajectory point (default time: now). |
 | `end_simulation()` | Request an orderly stop after the current event batch and scan; pending later events are not executed. |
 
-Scheduling validates that the target is an `Input` or `Autonomous` node;
-Resource and Exit nodes are driven by arrivals, scans, and departures. Unknown
-authoring node targets raise `AuthoringError` before reaching the kernel.
+Scheduling validates that the target is an `Input`, `Gate`, `General`, or
+`Autonomous` node; Line, Decision, Resource, and Exit nodes are driven by
+arrivals, scans, and departures. Unknown authoring node targets raise
+`AuthoringError` before reaching the kernel.
 
 ## Running models and sessions
 
@@ -270,8 +376,10 @@ or schedule an event after time zero.
 Automatic metrics use stable names:
 
 - `<input>.generated` for messages generated by declarative Input nodes;
-- `queue.EL_<node>.*` and `queue.IL_<node>.*` for Resource lists;
-- `queue.EL_<node>.*` and `exit.<node>.*` for Exit lists;
+- `queue.<list_name>.*` for every unique entry/internal list across Line, Gate,
+  Decision, Resource, Exit, and General nodes (Decision multi-input defaults are
+  `EL_<decision>.<predecessor>`; shared lists are tracked once);
+- `exit.<node>.*` for Exit sojourn statistics;
 - `resource.<node>.*` for Resource metrics;
 - `<autonomous>.reported_at` for the default Autonomous report behavior;
 - `simulation.end_time` for the final horizon.
@@ -314,8 +422,8 @@ errors.
 
 ## Current scope
 
-This milestone supports Input, Resource, Exit, and Autonomous nodes, typed
-messages, callbacks, RNG streams, automatic statistics, results, and the basic
-CLI. Gate/Line/Decision nodes, continuous nodes, portable JSON/YAML export of
-Python models, preemption, ordering, and partial resource use arrive in later
-milestones.
+The current core supports Input, Line, Gate, Decision, Resource, Exit, General,
+and Autonomous nodes, typed messages, callbacks, RNG streams, declarative
+distributions, automatic statistics, shared explicit message lists, results, and
+the basic CLI. Continuous nodes, portable JSON/YAML export of Python models,
+preemption, ordering, and partial resource use arrive in later milestones.

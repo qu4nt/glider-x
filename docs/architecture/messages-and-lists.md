@@ -90,8 +90,10 @@ be copied through the factory that created it; using another factory raises
 ## Message lists and ownership
 
 `MessageList(name, kind=ListKind.ENTRY)` models an entry list (`EL_...`) or an
-internal list (`IL_...`). Insertion is FIFO, messages are iterated in insertion
-order, and arbitrary removal is performed with the message handle itself:
+internal list (`IL_...`). `append` inserts at the end, `prepend` at the front,
+and `insert(index, message, at_time=...)` at a specific position. Messages are
+iterated in list order, and arbitrary removal is performed with the message
+handle itself:
 
 ```python
 from gliderx.kernel import ListKind, MessageList
@@ -112,8 +114,13 @@ A message belongs to at most one live list at a time:
   sequences.
 
 Legacy GLIDER could identify the IL of a Line node with the EL of its successor
-as an implementation optimization. GLIDER-X keeps lists explicit; node
-connections can share a list later, but it is never inferred from node types.
+as an implementation optimization. GLIDER-X keeps lists explicit: pass the same
+`MessageList` object to both nodes (for example
+`LineNode(..., internal_list=shared)` and `ResourceNode(..., entry_list=shared)`).
+Sharing is never inferred from node types or connections, and distinct list
+objects with the same name are rejected by `NetworkRuntime`. Authoring nodes
+expose the same mechanism by passing explicit list names such as
+`entry_list=line.internal_list`; each run creates a fresh shared list.
 
 ## List timestamps
 

@@ -253,3 +253,39 @@ def test_list_requires_non_empty_name(name: str) -> None:
 def test_list_rejects_unknown_kind() -> None:
     with pytest.raises(ValueError, match="Unsupported list kind"):
         MessageList("EL_jobs", kind=cast("Any", "stack"))
+
+
+def test_insert_and_prepend_preserve_order_ownership_and_events() -> None:
+    factory = make_factory()
+    first = factory.create("job", {"service": 1.0})
+    second = factory.create("job", {"service": 2.0})
+    third = factory.create("job", {"service": 3.0})
+    queue = MessageList("IL_jobs", kind=ListKind.INTERNAL)
+    events: list[ListEvent] = []
+    queue.add_listener(events.append)
+
+    queue.append(second, at_time=1.0)
+    queue.prepend(first, at_time=2.0)
+    queue.insert(1, third, at_time=3.0)
+
+    assert queue.messages() == (first, third, second)
+    assert all(message.owner is queue for message in (first, second, third))
+    assert [message.entered_at for message in queue.messages()] == [2.0, 3.0, 1.0]
+    assert [event.sequence for event in events] == [1, 2, 3]
+    assert [event.message_id for event in events] == [2, 1, 3]
+    assert [(event.length_before, event.length_after) for event in events] == [
+        (0, 1),
+        (1, 2),
+        (2, 3),
+    ]
+
+    with pytest.raises(TypeError, match="integer"):
+        queue.insert(cast("Any", True), factory.create("job", {"service": 4.0}), at_time=4.0)
+    with pytest.raises(TypeError, match="integer"):
+        queue.insert(cast("Any", 1.5), factory.create("job", {"service": 4.0}), at_time=4.0)
+    with pytest.raises(IndexError, match="outside"):
+        queue.insert(4, factory.create("job", {"service": 4.0}), at_time=4.0)
+    with pytest.raises(IndexError, match="outside"):
+        queue.insert(-1, factory.create("job", {"service": 4.0}), at_time=4.0)
+    assert len(events) == 3
+    assert queue.messages() == (first, third, second)

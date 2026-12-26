@@ -1,9 +1,12 @@
-"""Core node runtimes: Input, Resource, Exit, and Autonomous.
+"""Core node runtimes: Input, Line, Gate, Decision, Resource, Exit, General,
+and Autonomous.
 
 Node objects are defined before they are attached to a :class:`NetworkRuntime`.
-The network binds nodes, resolves successors, and supplies a :class:`NodeContext`
-to hooks. Hooks can create and route messages, schedule activations, and inspect
-simulation time without touching scheduler internals.
+The network binds nodes, resolves successors and predecessors, and supplies a
+:class:`NodeContext` to hooks. Hooks can create and route messages, schedule
+activations, and inspect simulation time without touching scheduler internals.
+Explicitly supplied :class:`MessageList` objects may be shared between nodes;
+list ownership is never inferred from node types or connections.
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar, Literal, cast
 
 from gliderx.kernel.clock import SimulationClock, coerce_time
 from gliderx.kernel.errors import (
@@ -93,6 +96,12 @@ def _validate_payload_source(value: object, *, node_id: str) -> PayloadSource:
     return cast("PayloadSource", value)
 
 
+def _require_message_list(value: object, *, label: str) -> MessageList:
+    if not isinstance(value, MessageList):
+        raise NodeConfigurationError(f"{label} must be a MessageList, got {type(value).__name__}.")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class Allocation:
     """Immutable snapshot of an active resource allocation."""
@@ -116,7 +125,7 @@ class Node:
     """Base class for core node runtimes."""
 
     kind: ClassVar[NodeKind]
-    accepts_messages: ClassVar[bool] = False
+    _accepts_messages: ClassVar[bool] = False
     allow_scheduled_activation: ClassVar[bool] = False
 
     __slots__ = ("_entry_list", "_id", "_network")
@@ -124,7 +133,16 @@ class Node:
     def __init__(self, node_id: str, *, entry_list: MessageList | None = None) -> None:
         self._id = _validate_node_id(node_id)
         self._network: NetworkRuntime | None = None
-        self._entry_list = entry_list
+        self._entry_list = (
+            None
+            if entry_list is None
+            else _require_message_list(entry_list, label=f"Node {self._id!r} entry_list")
+        )
+
+    @property
+    def accepts_messages(self) -> bool:
+        """Whether the node can receive messages into an entry list."""
+        return self._accepts_messages
 
     @property
     def id(self) -> str:
@@ -145,13 +163,36 @@ class Node:
 
     @property
     def entry_list(self) -> MessageList | None:
-        """The node's entry list, or ``None`` when it does not accept messages."""
+        """The node's primary entry list, or ``None`` when it has none."""
         return self._entry_list
+
+    @property
+    def entry_lists(self) -> tuple[MessageList, ...]:
+        """All entry lists scanned or filled by this node, in deterministic order."""
+        return () if self._entry_list is None else (self._entry_list,)
+
+    @property
+    def internal_lists(self) -> tuple[MessageList, ...]:
+        """All internal lists owned by or exposed through this node."""
+        return ()
 
     @property
     def successors(self) -> tuple[Node, ...]:
         """Successor nodes resolved by the attached network."""
         return self.network.successors(self.id)
+
+    def entry_list_for(self, source: Node) -> MessageList | None:
+        """Entry list that accepts a message from ``source``, or ``None``.
+
+        Single-input nodes return their entry list. Multi-input nodes such as
+        :class:`DecisionNode` may return a source-specific list.
+        """
+        del source
+        return self._entry_list
+
+    def _configure_predecessors(self, predecessors: tuple[Node, ...]) -> None:
+        """Configure per-predecessor state after the network resolves routing."""
+        del predecessors
 
     def _bind(self, network: NetworkRuntime) -> None:
         if self._network is not None:
@@ -229,7 +270,8 @@ class NodeContext:
         """Schedule a node activation at absolute time ``at``.
 
         ``node_id=None`` schedules the current node. Only nodes that allow
-        scheduled activation (Input and Autonomous) are valid targets.
+        scheduled activation (Input, Gate, General, and Autonomous) are valid
+        targets.
         """
         target = self._node.id if node_id is None else node_id
         return self._network.schedule_activation(target, at, priority=priority, label=label)
@@ -254,6 +296,12 @@ type ReceiveHandler = Callable[[NodeContext, Message], None]
 type PayloadSource = Mapping[str, object] | Callable[[NodeContext], Mapping[str, object]]
 type InterarrivalSource = float | Callable[[NodeContext], float]
 type ServiceTimeSource = float | Callable[[NodeContext, Message], float]
+type LineDiscipline = Literal["fifo", "lifo", "priority"]
+type LinePriorityKey = Callable[[Message], float | int]
+type GateRouteHandler = Callable[[NodeContext, Message], bool]
+type DecisionSelection = Literal["round_robin", "fifo"]
+type DecisionRouteHandler = Callable[[NodeContext, Message], str | Iterable[str] | None]
+type GeneralScanHandler = Callable[[NodeContext], bool | None]
 
 
 class InputNode(Node):
@@ -336,6 +384,424 @@ class InputNode(Node):
             ctx.schedule_after(delay)
 
 
+class LineNode(Node):
+    """A queue-discipline node with an entry list and an internal list.
+
+    Messages arriving in ``EL_<id>`` are moved to ``IL_<id>`` during a scan in
+    the configured order: ``fifo``, ``lifo``, or ``priority``. Priority order
+    uses ``priority_key(message)`` (ascending by default; set ``descending`` to
+    reverse equal-order comparisons). The two lists may be supplied explicitly
+    to share them with other nodes; sharing is never inferred from successors.
+    """
+
+    kind = NodeKind.LINE
+    _accepts_messages = True
+
+    __slots__ = (
+        "_descending",
+        "_discipline",
+        "_internal_list",
+        "_priority_key",
+    )
+
+    def __init__(
+        self,
+        node_id: str,
+        *,
+        discipline: LineDiscipline = "fifo",
+        priority_key: LinePriorityKey | None = None,
+        descending: bool = False,
+        entry_list: MessageList | None = None,
+        internal_list: MessageList | None = None,
+    ) -> None:
+        super().__init__(node_id)
+        if discipline not in ("fifo", "lifo", "priority"):
+            raise NodeConfigurationError(
+                f"LineNode discipline must be 'fifo', 'lifo', or 'priority', got {discipline!r}."
+            )
+        if type(descending) is not bool:
+            raise NodeConfigurationError(f"LineNode descending must be a bool, got {descending!r}.")
+        if priority_key is not None and not callable(priority_key):
+            raise NodeConfigurationError(
+                f"LineNode priority_key must be callable, got {priority_key!r}."
+            )
+        if discipline == "priority" and priority_key is None:
+            raise NodeConfigurationError(
+                "LineNode priority discipline requires a priority_key callback."
+            )
+        self._discipline: LineDiscipline = discipline
+        self._priority_key: LinePriorityKey | None = priority_key
+        self._descending = descending
+        self._entry_list = (
+            MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
+            if entry_list is None
+            else _require_message_list(entry_list, label=f"LineNode {node_id!r} entry_list")
+        )
+        self._internal_list = (
+            MessageList(f"IL_{self.id}", kind=ListKind.INTERNAL)
+            if internal_list is None
+            else _require_message_list(internal_list, label=f"LineNode {node_id!r} internal_list")
+        )
+        if self._entry_list is self._internal_list:
+            raise NodeConfigurationError(
+                f"LineNode {self.id!r} entry_list and internal_list must be distinct."
+            )
+
+    @property
+    def discipline(self) -> LineDiscipline:
+        """Configured queue discipline."""
+        return self._discipline
+
+    @property
+    def descending(self) -> bool:
+        """Whether priority ordering is descending."""
+        return self._descending
+
+    @property
+    def entry_list(self) -> MessageList:
+        """Entry list receiving arriving messages."""
+        return self._entry_list
+
+    @property
+    def internal_list(self) -> MessageList:
+        """Internal list holding ordered messages."""
+        return self._internal_list
+
+    @property
+    def internal_lists(self) -> tuple[MessageList, ...]:
+        """Internal list exposed to observers and statistics."""
+        return (self._internal_list,)
+
+    def _priority_value(self, message: Message) -> float:
+        if self._priority_key is None:  # pragma: no cover - constructor invariant
+            raise NodeStateError(f"Line node {self.id!r} has no priority key.")
+        raw: object = cast("object", self._priority_key(message))
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise NodeStateError(
+                f"LineNode {self.id!r} priority_key must return a finite number, got {raw!r}."
+            )
+        value = float(raw)
+        if not math.isfinite(value):
+            raise NodeStateError(
+                f"LineNode {self.id!r} priority_key must return a finite number, got {raw!r}."
+            )
+        return value
+
+    def _scan(self, ctx: NodeContext) -> bool:
+        entry = self.entry_list
+        if not entry:
+            return False
+        internal = self.internal_list
+        incoming = entry.messages()
+        if self._discipline == "fifo":
+            for message in incoming:
+                if message.owner is not entry:
+                    continue
+                entry.remove(message, at_time=ctx.now)
+                internal.append(message, at_time=ctx.now)
+            return True
+        if self._discipline == "lifo":
+            for message in incoming:
+                if message.owner is not entry:
+                    continue
+                entry.remove(message, at_time=ctx.now)
+                internal.prepend(message, at_time=ctx.now)
+            return True
+
+        keys: dict[Message, float] = {}
+        for message in (*internal.messages(), *incoming):
+            keys[message] = self._priority_value(message)
+        for message in incoming:
+            if message.owner is not entry:
+                continue
+            entry.remove(message, at_time=ctx.now)
+            new_key = keys[message]
+            insert_at = len(internal)
+            for index, existing in enumerate(internal.messages()):
+                existing_key = keys[existing]
+                precedes = new_key > existing_key if self._descending else new_key < existing_key
+                if precedes:
+                    insert_at = index
+                    break
+            internal.insert(insert_at, message, at_time=ctx.now)
+        return True
+
+
+class GateNode(Node):
+    """A stateful gate that holds or passes messages from its entry list.
+
+    When open, a scan removes messages from ``EL_<id>`` in FIFO order and routes
+    them to successors; when closed, messages remain queued. An optional
+    ``on_route(ctx, message)`` predicate can hold the current and later messages
+    by returning ``False``. Scheduled activations run ``on_activate(ctx)`` (for
+    example to toggle ``is_open``) and mark the gate for scanning.
+    """
+
+    kind = NodeKind.GATE
+    _accepts_messages = True
+    allow_scheduled_activation = True
+
+    __slots__ = ("_is_open", "_on_activate", "_on_route")
+
+    def __init__(
+        self,
+        node_id: str,
+        *,
+        is_open: bool = True,
+        entry_list: MessageList | None = None,
+        on_route: GateRouteHandler | None = None,
+        on_activate: ActivationHandler | None = None,
+    ) -> None:
+        super().__init__(node_id)
+        if type(is_open) is not bool:
+            raise NodeConfigurationError(f"GateNode is_open must be a bool, got {is_open!r}.")
+        self._is_open = is_open
+        self._entry_list = (
+            MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
+            if entry_list is None
+            else _require_message_list(entry_list, label=f"GateNode {node_id!r} entry_list")
+        )
+        self._on_route = (
+            cast(
+                "GateRouteHandler",
+                _require_callback(on_route, label=f"GateNode {node_id!r} on_route"),
+            )
+            if on_route is not None
+            else None
+        )
+        self._on_activate = (
+            cast(
+                "ActivationHandler",
+                _require_callback(on_activate, label=f"GateNode {node_id!r} on_activate"),
+            )
+            if on_activate is not None
+            else None
+        )
+
+    @property
+    def entry_list(self) -> MessageList:
+        """Entry list holding retained and pending messages."""
+        return self._entry_list
+
+    @property
+    def is_open(self) -> bool:
+        """Whether the gate passes messages on scan."""
+        return self._is_open
+
+    @is_open.setter
+    def is_open(self, value: bool) -> None:
+        if type(value) is not bool:
+            raise NodeConfigurationError(
+                f"GateNode {self.id!r} is_open must be a bool, got {value!r}."
+            )
+        self._is_open = value
+        if self._network is not None:
+            self._network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
+
+    def open(self) -> None:
+        """Open the gate and mark it for scanning."""
+        self.is_open = True
+
+    def close(self) -> None:
+        """Close the gate, retaining messages already in its entry list."""
+        self.is_open = False
+
+    def toggle(self) -> None:
+        """Toggle the gate state and mark it for scanning."""
+        self.is_open = not self._is_open
+
+    def _scan(self, ctx: NodeContext) -> bool:
+        if not self._is_open or not self.entry_list:
+            return False
+        passed = 0
+        for message in self.entry_list.messages():
+            if message.owner is not self.entry_list:
+                continue
+            if self._on_route is not None:
+                raw: object = self._on_route(ctx, message)
+                if raw is False:
+                    break
+                if raw is not True:
+                    raise NodeStateError(
+                        f"GateNode {self.id!r} on_route must return a bool, got {raw!r}."
+                    )
+            self.entry_list.remove(message, at_time=ctx.now)
+            ctx.send(message)
+            passed += 1
+        return passed > 0
+
+    def _on_activation(self, ctx: NodeContext) -> None:
+        if self._on_activate is not None:
+            self._on_activate(ctx)
+        self.network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
+
+
+class DecisionNode(Node):
+    """A routing node with one entry list per predecessor.
+
+    By default each predecessor receives its own entry list: ``EL_<id>`` when
+    there is one predecessor, otherwise ``EL_<id>.<predecessor_id>``. Messages
+    are selected in ``round_robin`` order across predecessor lists (default), or
+    by processing each predecessor list fully in ``fifo`` selection mode. An
+    optional ``on_route(ctx, message)`` callback returns target node ids, an
+    iterable of ids, or ``None`` for the resolved successors.
+    """
+
+    kind = NodeKind.DECISION
+    _accepts_messages = True
+
+    __slots__ = (
+        "_explicit_entry_list",
+        "_explicit_input_lists",
+        "_input_lists",
+        "_on_route",
+        "_selection",
+    )
+
+    def __init__(
+        self,
+        node_id: str,
+        *,
+        selection: DecisionSelection = "round_robin",
+        on_route: DecisionRouteHandler | None = None,
+        entry_list: MessageList | None = None,
+        input_lists: Mapping[str, MessageList] | None = None,
+    ) -> None:
+        super().__init__(node_id)
+        if selection not in ("round_robin", "fifo"):
+            raise NodeConfigurationError(
+                f"DecisionNode selection must be 'round_robin' or 'fifo', got {selection!r}."
+            )
+        if entry_list is not None and input_lists is not None:
+            raise NodeConfigurationError(
+                "DecisionNode accepts either entry_list or input_lists, not both."
+            )
+        self._selection: DecisionSelection = selection
+        self._on_route = (
+            cast(
+                "DecisionRouteHandler",
+                _require_callback(on_route, label=f"DecisionNode {node_id!r} on_route"),
+            )
+            if on_route is not None
+            else None
+        )
+        self._explicit_entry_list: MessageList | None = (
+            None
+            if entry_list is None
+            else _require_message_list(entry_list, label=f"DecisionNode {node_id!r} entry_list")
+        )
+        explicit_lists: dict[str, MessageList] = {}
+        if input_lists is not None:
+            raw_lists: object = cast("object", input_lists)
+            if not isinstance(raw_lists, Mapping):
+                raise NodeConfigurationError(
+                    f"DecisionNode {node_id!r} input_lists must be a mapping."
+                )
+            mapping = cast("Mapping[object, object]", raw_lists)
+            for source_id, message_list in mapping.items():
+                if not isinstance(source_id, str):
+                    raise NodeConfigurationError(
+                        f"DecisionNode {node_id!r} input_lists keys must be source node ids."
+                    )
+                explicit_lists[source_id] = _require_message_list(
+                    message_list, label=f"DecisionNode {node_id!r} input_lists[{source_id!r}]"
+                )
+        self._explicit_input_lists = explicit_lists
+        self._input_lists: dict[str, MessageList] = {}
+
+    @property
+    def selection(self) -> DecisionSelection:
+        """Configured multi-input selection policy."""
+        return self._selection
+
+    @property
+    def entry_lists(self) -> tuple[MessageList, ...]:
+        """Per-predecessor entry lists in selection order."""
+        return tuple(self._input_lists.values())
+
+    @property
+    def input_lists(self) -> dict[str, MessageList]:
+        """Mapping from predecessor node id to its entry list (copy)."""
+        return dict(self._input_lists)
+
+    def entry_list_for(self, source: Node) -> MessageList | None:
+        """Return the source-specific entry list for ``source``."""
+        return self._input_lists.get(source.id)
+
+    def _configure_predecessors(self, predecessors: tuple[Node, ...]) -> None:
+        if self._explicit_entry_list is not None and len(predecessors) != 1:
+            raise NodeConfigurationError(
+                f"DecisionNode {self.id!r} entry_list requires exactly one predecessor; "
+                "use input_lists for multiple predecessors."
+            )
+        source_ids = [predecessor.id for predecessor in predecessors]
+        for source_id in self._explicit_input_lists:
+            if source_id not in source_ids:
+                source_ids.append(source_id)
+        configured: dict[str, MessageList] = {}
+        for source_id in source_ids:
+            explicit_list = self._explicit_input_lists.get(source_id)
+            if explicit_list is not None:
+                configured[source_id] = explicit_list
+            elif self._explicit_entry_list is not None:
+                configured[source_id] = self._explicit_entry_list
+            else:
+                name = f"EL_{self.id}" if len(source_ids) == 1 else f"EL_{self.id}.{source_id}"
+                configured[source_id] = MessageList(name, kind=ListKind.ENTRY)
+        self._input_lists = configured
+        self._entry_list = next(iter(configured.values())) if len(configured) == 1 else None
+
+    def _route_message(self, ctx: NodeContext, message: Message) -> None:
+        if self._on_route is None:
+            ctx.send(message)
+            return
+        result: object = self._on_route(ctx, message)
+        if result is None:
+            ctx.send(message)
+            return
+        if isinstance(result, str):
+            ctx.send(message, result)
+            return
+        try:
+            targets = tuple(cast("Iterable[object]", result))
+        except TypeError as exc:
+            raise NodeStateError(
+                f"DecisionNode {self.id!r} on_route must return a target id, an iterable "
+                f"of target ids, or None; got {result!r}."
+            ) from exc
+        if not targets or any(not isinstance(target, str) for target in targets):
+            raise NodeStateError(
+                f"DecisionNode {self.id!r} on_route must return a target id, an iterable "
+                f"of target ids, or None; got {result!r}."
+            )
+        ctx.send(message, cast("tuple[str, ...]", targets))
+
+    def _scan(self, ctx: NodeContext) -> bool:
+        lists = tuple(self._input_lists.items())
+        if not lists:
+            return False
+        selected: list[tuple[str, Message]] = []
+        if self._selection == "fifo":
+            for source_id, entry in lists:
+                selected.extend((source_id, message) for message in entry.messages())
+        else:
+            snapshots = {source_id: list(entry.messages()) for source_id, entry in lists}
+            while any(snapshots.values()):
+                for source_id, _entry in lists:
+                    queue = snapshots[source_id]
+                    if queue:
+                        selected.append((source_id, queue.pop(0)))
+        processed = 0
+        for source_id, message in selected:
+            entry = self._input_lists[source_id]
+            if message.owner is not entry:
+                continue
+            entry.remove(message, at_time=ctx.now)
+            self._route_message(ctx, message)
+            processed += 1
+        return processed > 0
+
+
 class AutonomousNode(Node):
     """A node that runs its hook only when explicitly scheduled."""
 
@@ -366,13 +832,23 @@ class ExitNode(Node):
     """
 
     kind = NodeKind.EXIT
-    accepts_messages = True
+    _accepts_messages = True
 
     __slots__ = ("_on_receive",)
 
-    def __init__(self, node_id: str, *, on_receive: ReceiveHandler | None = None) -> None:
+    def __init__(
+        self,
+        node_id: str,
+        *,
+        on_receive: ReceiveHandler | None = None,
+        entry_list: MessageList | None = None,
+    ) -> None:
         super().__init__(node_id)
-        self._entry_list = MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
+        self._entry_list = (
+            MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
+            if entry_list is None
+            else _require_message_list(entry_list, label=f"ExitNode {node_id!r} entry_list")
+        )
         self._on_receive = (
             cast("ReceiveHandler", _require_callback(on_receive, label="on_receive"))
             if on_receive is not None
@@ -407,6 +883,101 @@ class ExitNode(Node):
         return processed > 0
 
 
+class GeneralNode(Node):
+    """A user-programmed node activated during scans and scheduled events.
+
+    General nodes have no implicit lists. Explicit ``entry_list`` and/or
+    ``internal_list`` objects may be supplied, including lists shared with other
+    nodes; no list is ever inferred from successors or node types. The optional
+    ``on_scan(ctx)`` hook runs when the node is marked dirty; returning ``True``
+    requests another scan of the same node. The optional ``on_activate(ctx)``
+    hook runs on scheduled activation, after which the node is marked for scan.
+    """
+
+    kind = NodeKind.GENERAL
+    allow_scheduled_activation = True
+
+    __slots__ = ("_internal_list", "_on_activate", "_on_scan")
+
+    def __init__(
+        self,
+        node_id: str,
+        *,
+        entry_list: MessageList | None = None,
+        internal_list: MessageList | None = None,
+        on_scan: GeneralScanHandler | None = None,
+        on_activate: ActivationHandler | None = None,
+    ) -> None:
+        super().__init__(
+            node_id,
+            entry_list=(
+                None
+                if entry_list is None
+                else _require_message_list(entry_list, label=f"GeneralNode {node_id!r} entry_list")
+            ),
+        )
+        self._internal_list = (
+            None
+            if internal_list is None
+            else _require_message_list(
+                internal_list, label=f"GeneralNode {node_id!r} internal_list"
+            )
+        )
+        if self._entry_list is not None and self._entry_list is self._internal_list:
+            raise NodeConfigurationError(
+                f"GeneralNode {self.id!r} entry_list and internal_list must be distinct."
+            )
+        self._on_scan = (
+            cast(
+                "GeneralScanHandler",
+                _require_callback(on_scan, label=f"GeneralNode {node_id!r} on_scan"),
+            )
+            if on_scan is not None
+            else None
+        )
+        self._on_activate = (
+            cast(
+                "ActivationHandler",
+                _require_callback(on_activate, label=f"GeneralNode {node_id!r} on_activate"),
+            )
+            if on_activate is not None
+            else None
+        )
+
+    @property
+    def accepts_messages(self) -> bool:
+        """Whether an explicit entry list was configured."""
+        return self._entry_list is not None
+
+    @property
+    def internal_list(self) -> MessageList | None:
+        """Explicit internal list, or ``None`` when not configured."""
+        return self._internal_list
+
+    @property
+    def internal_lists(self) -> tuple[MessageList, ...]:
+        """Explicit internal list exposed to observers and statistics."""
+        return () if self._internal_list is None else (self._internal_list,)
+
+    def _scan(self, ctx: NodeContext) -> bool:
+        if self._on_scan is None:
+            return False
+        result: object = self._on_scan(ctx)
+        if result is None or result is False:
+            return False
+        if result is True:
+            self.network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
+            return True
+        raise NodeStateError(
+            f"GeneralNode {self.id!r} on_scan must return bool or None, got {result!r}."
+        )
+
+    def _on_activation(self, ctx: NodeContext) -> None:
+        if self._on_activate is not None:
+            self._on_activate(ctx)
+        self.network._mark_dirty(self)  # pyright: ignore[reportPrivateUsage]
+
+
 class ResourceNode(Node):
     """A resource with finite capacity, an entry queue, and an internal list.
 
@@ -421,7 +992,7 @@ class ResourceNode(Node):
     """
 
     kind = NodeKind.RESOURCE
-    accepts_messages = True
+    _accepts_messages = True
 
     __slots__ = (
         "_allocations",
@@ -437,6 +1008,8 @@ class ResourceNode(Node):
         *,
         capacity: float = 1.0,
         service_time: ServiceTimeSource = 0.0,
+        entry_list: MessageList | None = None,
+        internal_list: MessageList | None = None,
     ) -> None:
         super().__init__(node_id)
         self._capacity = _coerce_capacity(capacity)
@@ -447,8 +1020,22 @@ class ResourceNode(Node):
             )
         else:
             self._service_time = _coerce_fixed_duration(service_time, label="service_time")
-        self._entry_list = MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
-        self._internal_list = MessageList(f"IL_{self.id}", kind=ListKind.INTERNAL)
+        self._entry_list = (
+            MessageList(f"EL_{self.id}", kind=ListKind.ENTRY)
+            if entry_list is None
+            else _require_message_list(entry_list, label=f"ResourceNode {node_id!r} entry_list")
+        )
+        self._internal_list = (
+            MessageList(f"IL_{self.id}", kind=ListKind.INTERNAL)
+            if internal_list is None
+            else _require_message_list(
+                internal_list, label=f"ResourceNode {node_id!r} internal_list"
+            )
+        )
+        if self._entry_list is self._internal_list:
+            raise NodeConfigurationError(
+                f"ResourceNode {self.id!r} entry_list and internal_list must be distinct."
+            )
         self._allocations: dict[Message, _ActiveAllocation] = {}
         self._in_use = 0.0
 
@@ -476,6 +1063,11 @@ class ResourceNode(Node):
     def internal_list(self) -> MessageList:
         """FIFO list of currently admitted messages."""
         return self._internal_list
+
+    @property
+    def internal_lists(self) -> tuple[MessageList, ...]:
+        """Internal list exposed to observers and statistics."""
+        return (self._internal_list,)
 
     @property
     def allocations(self) -> tuple[Allocation, ...]:

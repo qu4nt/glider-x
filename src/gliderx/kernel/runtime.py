@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from gliderx.kernel.clock import SimulationClock, coerce_time
 from gliderx.kernel.errors import (
@@ -12,8 +12,8 @@ from gliderx.kernel.errors import (
     NodeStateError,
     RoutingError,
 )
-from gliderx.kernel.messages import Message, MessageFactory
-from gliderx.kernel.nodes import InputNode, Node, NodeContext, ResourceNode
+from gliderx.kernel.messages import ListEvent, ListEventKind, Message, MessageFactory, MessageList
+from gliderx.kernel.nodes import InputNode, Node, NodeContext
 from gliderx.kernel.observers import Observation, Observer, ObserverHub
 from gliderx.kernel.reaction import ReactionGuard, ReactionResult
 from gliderx.kernel.scheduler import EventHandle, Scheduler
@@ -58,9 +58,11 @@ class NetworkRuntime:
     empty collection removes successors.
 
     The runtime owns a :class:`Scheduler` and a :class:`MessageFactory` for one
-    run. Delivery appends a message to the destination's entry list and marks
-    the node for scanning. The scheduler's reaction phase scans marked nodes to
-    a fixed point after every event batch.
+    run. Delivery appends a message to the destination's entry list (or the
+    source-specific entry list for Decision nodes) and marks the node for
+    scanning. Explicitly shared message lists mark every consumer list node on
+    entry. The scheduler's reaction phase scans marked nodes to a fixed point
+    after every event batch.
     """
 
     __slots__ = (
@@ -68,8 +70,12 @@ class NetworkRuntime:
         "_dirty",
         "_factory",
         "_hub",
+        "_list_consumers",
+        "_lists",
+        "_lists_by_name",
         "_node_order",
         "_nodes_by_id",
+        "_predecessors",
         "_scheduler",
         "_stopped",
         "_successors",
@@ -125,11 +131,20 @@ class NetworkRuntime:
                 target_ids = ()
             successors[node.id] = tuple(nodes_by_id[target] for target in target_ids)
 
+        predecessor_lists: dict[str, list[Node]] = {node.id: [] for node in node_order}
+        for source in node_order:
+            for target in successors[source.id]:
+                predecessor_lists[target.id].append(source)
+        predecessors: dict[str, tuple[Node, ...]] = {
+            node_id: tuple(sources) for node_id, sources in predecessor_lists.items()
+        }
+
         self._clock = clock if clock is not None else SimulationClock()
         self._factory = factory
         self._node_order = node_order
         self._nodes_by_id = nodes_by_id
         self._successors = successors
+        self._predecessors = predecessors
         self._dirty: dict[str, None] = {}
         self._stopped = False
         self._hub = ObserverHub(observers)
@@ -140,13 +155,38 @@ class NetworkRuntime:
             trace=trace,
         )
         for node in node_order:
-            node._bind(self)  # pyright: ignore[reportPrivateUsage]
+            node._configure_predecessors(  # pyright: ignore[reportPrivateUsage]
+                predecessors[node.id]
+            )
+
+        unique_lists: dict[MessageList, None] = {}
+        list_consumers: dict[MessageList, list[Node]] = {}
         for node in node_order:
-            entry_list = node.entry_list
-            if entry_list is not None:
-                entry_list.add_listener(self._hub.publish)
-            if isinstance(node, ResourceNode):
-                node.internal_list.add_listener(self._hub.publish)
+            for message_list in node.entry_lists:
+                unique_lists[message_list] = None
+                consumers = list_consumers.setdefault(message_list, [])
+                if node not in consumers:
+                    consumers.append(node)
+            for message_list in node.internal_lists:
+                unique_lists[message_list] = None
+        lists_by_name: dict[str, MessageList] = {}
+        for message_list in unique_lists:
+            existing = lists_by_name.get(message_list.name)
+            if existing is not None and existing is not message_list:
+                raise NodeConfigurationError(
+                    f"Message list name {message_list.name!r} is used by more than one "
+                    "MessageList object; share the same MessageList explicitly."
+                )
+            lists_by_name[message_list.name] = message_list
+        self._lists = tuple(unique_lists)
+        self._lists_by_name = lists_by_name
+        self._list_consumers = {
+            message_list: tuple(consumers) for message_list, consumers in list_consumers.items()
+        }
+        for node in node_order:
+            node._bind(self)  # pyright: ignore[reportPrivateUsage]
+        for message_list in unique_lists:
+            message_list.add_listener(self._make_list_listener(message_list))
 
     @property
     def scheduler(self) -> Scheduler:
@@ -157,6 +197,29 @@ class NetworkRuntime:
     def messages(self) -> MessageFactory:
         """The message factory owning identities for this run."""
         return self._factory
+
+    @property
+    def lists(self) -> tuple[MessageList, ...]:
+        """Unique message lists attached to nodes, in registration order."""
+        return self._lists
+
+    def get_list(self, name: str) -> MessageList:
+        """Look up a message list by name, raising ``KeyError`` when absent."""
+        try:
+            return self._lists_by_name[name]
+        except KeyError as exc:
+            raise KeyError(f"Unknown message list {name!r}.") from exc
+
+    def _make_list_listener(self, message_list: MessageList) -> Callable[[ListEvent], None]:
+        consumers = self._list_consumers.get(message_list, ())
+
+        def listen(event: ListEvent) -> None:
+            self._hub.publish(event)
+            if event.kind is ListEventKind.ENTERED:
+                for consumer in consumers:
+                    self._dirty[consumer.id] = None
+
+        return listen
 
     @property
     def clock(self) -> SimulationClock:
@@ -201,6 +264,10 @@ class NetworkRuntime:
         """Resolved successors of a node, including default sequence successors."""
         return self._successors[self.get_node(node_id).id]
 
+    def predecessors(self, node_id: str) -> tuple[Node, ...]:
+        """Resolved predecessor nodes in declaration order."""
+        return self._predecessors[self.get_node(node_id).id]
+
     def schedule_activation(
         self,
         node_id: str,
@@ -211,9 +278,9 @@ class NetworkRuntime:
     ) -> EventHandle:
         """Schedule a direct node activation at absolute time ``at``.
 
-        Only nodes that allow scheduled activation (Input and Autonomous) are
-        accepted. Resource and Exit nodes operate through arrivals, scans, and
-        departures instead.
+        Only nodes that allow scheduled activation (Input, Gate, General, and
+        Autonomous) are accepted. Line, Decision, Resource, and Exit nodes
+        operate through message arrivals and scans instead.
         """
         self._require_schedulable(node_id)
         event_label = f"activate:{node_id}" if label is None else label
@@ -321,17 +388,20 @@ class NetworkRuntime:
             )
 
         seen: set[str] = set()
+        target_lists: dict[str, MessageList] = {}
         for target in target_nodes:
             if target.id in seen:
                 raise RoutingError(
                     f"Node {source.id!r} routing targets include {target.id!r} more than once."
                 )
             seen.add(target.id)
-            if not target.accepts_messages or target.entry_list is None:
+            entry_list = target.entry_list_for(source)
+            if not target.accepts_messages or entry_list is None:
                 raise RoutingError(
                     f"Node {target.id!r} ({target.kind.value}) cannot receive messages "
                     f"from node {source.id!r}."
                 )
+            target_lists[target.id] = entry_list
 
         owner = message.owner
         if owner is not None:
@@ -349,9 +419,7 @@ class NetworkRuntime:
 
         time = self._clock.now
         for target, item in zip(target_nodes, delivered, strict=True):
-            entry_list = target.entry_list
-            if entry_list is None:  # pragma: no cover - validated above
-                raise RoutingError(f"Node {target.id!r} cannot receive messages.")
+            entry_list = target_lists[target.id]
             entry_list.append(item, at_time=time)
             self._dirty[target.id] = None
         return delivered

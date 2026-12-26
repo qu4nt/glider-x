@@ -12,6 +12,7 @@ import math
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import cast
 
 from gliderx.kernel.clock import coerce_time
 from gliderx.kernel.errors import (
@@ -572,14 +573,40 @@ class MessageList:
             InvalidTimeError: If ``at_time`` is invalid or earlier than the
                 message's creation or previous exit time.
         """
+        self.insert(len(self._items), message, at_time=at_time)
+
+    def prepend(self, message: Message, *, at_time: float) -> None:
+        """Insert ``message`` at the front of the list at simulation time ``at_time``."""
+        self.insert(0, message, at_time=at_time)
+
+    def insert(self, index: int, message: Message, *, at_time: float) -> None:
+        """Insert ``message`` at ``index`` in list order.
+
+        Raises:
+            TypeError: If ``index`` is not an integer (booleans are rejected).
+            IndexError: If ``index`` is outside ``0..len(list)``.
+            MessageOwnershipError: If the message already belongs to any list.
+            InvalidTimeError: If ``at_time`` is invalid or earlier than the
+                message's creation or previous exit time.
+        """
+        raw_index: object = cast("object", index)
+        if isinstance(raw_index, bool) or not isinstance(raw_index, int):
+            raise TypeError(f"MessageList insert index must be an integer, got {index!r}.")
+        size = len(self._items)
+        if index < 0 or index > size:
+            raise IndexError(
+                f"MessageList insert index {index} is outside 0..{size} for list {self._name!r}."
+            )
         if message.owner is not None:
             raise MessageOwnershipError(
                 f"Message {message.id} already belongs to list {message.owner.name!r}; "
                 f"it cannot be added to list {self._name!r}."
             )
-        before = len(self._items)
+        before = size
         entry_time = message._enter(self, at_time)  # pyright: ignore[reportPrivateUsage]
-        self._items[message] = None
+        items = list(self._items)
+        items.insert(index, message)
+        self._items = dict.fromkeys(items)
         after = len(self._items)
         self._sequence += 1
         self._emit(

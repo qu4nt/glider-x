@@ -1,8 +1,9 @@
 # Core node runtime
 
-The first core node runtimes are `InputNode`, `ResourceNode`, `ExitNode`, and
-`AutonomousNode`. They operate inside a `NetworkRuntime`, which binds nodes,
-resolves successors, exchanges typed messages, and runs scans in the scheduler's
+The core node runtimes are `InputNode`, `LineNode`, `GateNode`, `DecisionNode`,
+`ResourceNode`, `ExitNode`, `GeneralNode`, and `AutonomousNode`. They operate
+inside a `NetworkRuntime`, which binds nodes, resolves successors and
+predecessors, exchanges typed messages, and runs scans in the scheduler's
 reaction phase.
 
 ## Network, successors, and context
@@ -33,16 +34,18 @@ only one runtime.
 | `schedule_activation(at, node_id=None, ...)` | Schedule direct activation at an absolute time. |
 | `schedule_after(delay, node_id=None, ...)` | Schedule direct activation after a delay. |
 
-`node_id=None` in the scheduling helpers targets the current node. Only nodes
-with `allow_scheduled_activation=True` (Input and Autonomous) can be activated
-directly. Scheduling Resource or Exit nodes raises `NodeStateError`.
+`node_id=None` in the scheduling helpers targets the current node. Nodes with
+`allow_scheduled_activation=True` (Input, Gate, General, and Autonomous) can be
+activated directly. Scheduling Line, Decision, Resource, or Exit nodes raises
+`NodeStateError`.
 
 ## Activation, routing, and scanning
 
-Scheduled events invoke Input and Autonomous hooks. Message routing appends to
-the destination's entry list and marks the destination for scanning. After each
-event batch, the scheduler runs the network reaction phase: marked nodes are
-scanned in marking order until no further transitions are produced.
+Scheduled events invoke Input, Gate, General, and Autonomous hooks. Message
+routing appends to the destination's entry list (or the source-specific list of
+a Decision node) and marks the destination for scanning. After each event batch,
+the scheduler runs the network reaction phase: marked nodes are scanned in
+marking order until no further transitions are produced.
 
 Messages sent to several destinations are copied before delivery:
 
@@ -53,9 +56,17 @@ Messages sent to several destinations are copied before delivery:
 - the input message is not delivered itself when copies are created;
 - all targets are validated before any copy is created or delivered.
 
-A message must be unowned before it can be sent. Targets must accept messages;
-in this milestone only Resource and Exit nodes do. Unknown, empty, duplicate, or
-non-accepting targets raise `RoutingError`.
+A message must be unowned before it can be sent. Targets must accept messages
+into an entry list (Line, Gate, Decision, Resource, Exit, or a General node with
+an explicit entry list; Decision nodes select the list associated with the
+sending predecessor). Unknown, empty, duplicate, or non-accepting targets raise
+`RoutingError`.
+
+Registered entry and internal lists forward `ListEvent`s to observers once per
+unique `MessageList` object. When an entry list receives a message, every node
+that scans that list is marked for rescanning; this is how an explicitly shared
+Line internal list / successor entry list triggers the successor. Distinct lists
+with the same name are rejected at network construction.
 
 Messages delivered while a reaction step is already running mark their target
 for the next iteration. Zero-delay **scheduled events** (including resource
@@ -100,6 +111,126 @@ The handler fully controls `create`, `send`, and self-scheduling. Declarative
 options may not be combined with `on_activate`. An Input node with neither a
 message type nor a hook, an invalid payload source, an invalid fixed
 interarrival, or an unregistered message type raises `NodeConfigurationError`.
+
+## LineNode
+
+A Line node models a queue discipline by moving messages from `EL_<id>` to
+`IL_<id>` during a scan. Both lists are owned by the node and are registered
+with statistics observers. Messages are never routed or aliased automatically;
+to let a successor consume a Line's internal list, share the same explicit
+`MessageList` object with that successor.
+
+```python
+line = LineNode(
+    "queue",
+    discipline="priority",  # "fifo" (default), "lifo", or "priority"
+    priority_key=lambda message: message["priority"],
+    descending=False,  # ascending priority by default
+    entry_list=None,  # optional explicit MessageList
+    internal_list=None,  # optional explicit MessageList shared with a successor
+)
+```
+
+- `fifo`: move the current `EL` snapshot to the end of `IL` in FIFO order.
+- `lifo`: move each message from `EL` to the front of `IL`, reversing newly
+  arrived messages ahead of existing internal messages.
+- `priority`: compute `priority_key(message)` for incoming and internal
+  messages (finite real number required) and insert stably into sorted `IL`.
+  Existing order is stable for equal keys; `descending=True` orders largest
+  first. The key callback may be evaluated for existing `IL` messages on later
+  scans, so it should be deterministic for the message payload.
+- An empty `EL` makes the scan a no-op. Scan snapshots the entry messages;
+  messages arriving during a scan are handled by the next reaction iteration.
+
+## GateNode
+
+A Gate node holds messages in `EL_<id>` while closed and routes them in FIFO
+order to successors while open.
+
+```python
+gate = GateNode(
+    "gate",
+    is_open=False,
+    entry_list=None,  # optional explicit/shared MessageList
+    on_route=lambda ctx, message: message["priority"] >= 2,
+    on_activate=lambda ctx: gate.toggle(),
+)
+```
+
+- State is exposed through `is_open` (bool) with `open()`, `close()`, and
+  `toggle()`. Changing state marks the gate dirty so an open gate scans queued
+  messages in the next reaction step.
+- `on_route(ctx, message)` is an optional predicate. Returning `True` routes the
+  current message; returning `False` stops the scan and leaves that message and
+  all later messages in `EL` (the explicit equivalent of `STOPSCAN` for a gate).
+- Scheduled activations are supported. The optional `on_activate(ctx)` hook runs
+  during activation, for example to toggle `is_open`, after which the gate is
+  marked for scanning.
+- While closed, scans leave the entry list untouched. A gate with no successor
+  raises `RoutingError` when a message is passed.
+
+## DecisionNode
+
+A Decision node routes selected messages to successors and has one entry list
+per predecessor. With one predecessor the list is named `EL_<id>`; with multiple
+predecessors the default lists are named `EL_<id>.<predecessor_id>`. Explicit
+`entry_list` (single predecessor) or `input_lists` mapping (predecessor id to
+`MessageList`) may provide shared lists instead.
+
+```python
+decision = DecisionNode(
+    "choose",
+    selection="round_robin",  # or "fifo"
+    on_route=lambda ctx, message: "fast_lane" if message["priority"] > 5 else None,
+)
+```
+
+Selection policies operate on snapshots of the predecessor lists taken at the
+start of the scan; predecessor order follows node declaration order. Messages
+that arrive during a scan are handled by the next scan.
+
+- `round_robin` (default): repeatedly visit predecessor lists in order and take
+  one message from each non-empty list until all snapshots are drained.
+- `fifo`: drain each predecessor list completely in predecessor order.
+- `on_route(ctx, message)` returns a target node id, an iterable of target ids,
+  or `None` to route to resolved successors. Multiple targets follow the normal
+  copy rules. The selected message is removed from its input list before
+  routing; invalid return values raise `NodeStateError` (or `AuthoringError` in
+  the authoring API).
+
+Decision nodes cannot be activated directly; they scan whenever one of their
+per-predecessor lists is marked dirty.
+
+## GeneralNode
+
+A General node is a user-programmed node that executes during scans and
+scheduled activations. It has no implicit lists: pass explicit `entry_list`
+and/or `internal_list` `MessageList` objects if it needs them. Lists are never
+aliased with successors or other nodes unless the same explicit object is
+supplied.
+
+```python
+general = GeneralNode(
+    "inspector",
+    entry_list=shared_list,
+    internal_list=private_list,
+    on_scan=lambda ctx: None,  # return True to request another scan
+    on_activate=lambda ctx: None,
+)
+```
+
+- `accepts_messages` is true only when an explicit `entry_list` is supplied.
+- `entry_lists` and `internal_lists` expose the configured lists to observers
+  and statistics.
+- `on_scan(ctx)` runs whenever the node is marked dirty (by message arrival,
+  an explicit list event on its entry list, or activation). Returning `None` or
+  `False` finishes this scan; returning `True` marks the node for another scan
+  in the same reaction phase (subject to the reaction iteration guard). All
+  other return values raise `NodeStateError`.
+- `on_activate(ctx)` runs on scheduled activation, after which the node is
+  marked for scanning.
+- The hook manages all list operations explicitly; the runtime publishes
+  list events and tracks ownership normally.
 
 ## ResourceNode
 
@@ -206,8 +337,12 @@ network.run(until=4.0)
   messages unless its hook explicitly routes them.
 - Resource requests are one unit; `USE`, preemption, blocking, and dynamic
   capacity changes are later features.
-- Resource and Exit nodes are driven by arrivals, scans, and departures, not by
-  direct `ACT`-style activation.
+- Line, Decision, Resource, and Exit nodes are driven by arrivals, scans, and
+  departures, not by direct `ACT`-style activation. Gate and General nodes can
+  be activated by scheduled events.
+- Legacy Line IL / successor EL identification is explicit in GLIDER-X: pass
+  the same `MessageList` object (or authoring list name) to both nodes. It is
+  never inferred from node types, and General nodes start with no lists.
 - Departure completion is tied to allocation objects and deterministic event
   handles rather than matching exit-time fields in message records.
 - Capacity remains fixed for the lifetime of a Resource node in this milestone.
