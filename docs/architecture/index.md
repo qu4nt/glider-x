@@ -57,7 +57,9 @@ in the example catalogue and relevant ADRs.
 The immutable model and experiment specification objects are documented in
 [Model specification v0.1](model-spec.md). The deterministic clock, event
 scheduler, and bounded reaction loop are documented in
-[Kernel scheduler and reaction loop](kernel-scheduler.md).
+[Kernel scheduler and reaction loop](kernel-scheduler.md). Message identity,
+lineage, typed payloads, list ownership, and list events are documented in
+[Messages, identity, and message lists](messages-and-lists.md).
 
 ## Related decisions
 
