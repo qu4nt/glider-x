@@ -166,8 +166,12 @@ Every authoring callback receives `ModelContext`:
 | `schedule_after(delay, node=None, priority=0, label=None)` | Schedule an activation relative to now; default target is the current node. |
 | `schedule_activation(at, node=None, priority=0, label=None)` | Schedule an activation at absolute simulation time. |
 | `stay(duration)` | Declare the service duration once inside a Resource `service_time` callback. |
+| `queue_length(node)` | Current number of messages waiting in a node's entry list (for a Resource, its waiting queue `EL_<name>`; excludes messages in service). |
 | `set_metric(name, value, unit=None, description="")` | Add or replace a scalar result metric. |
+| `get_metric(name, default=None)` | Read the current value of a result metric. |
+| `increment_metric(name, amount=1, initial=0, unit=None, description=None)` | Increment a numeric metric (starting from `initial` if absent), preserving existing unit/description unless replaced. |
 | `observe(name, value, at_time=None, unit=None, description="")` | Append a numeric trajectory point (default time: now). |
+| `end_simulation()` | Request an orderly stop after the current event batch and scan; pending later events are not executed. |
 
 Scheduling validates that the target is an `Input` or `Autonomous` node;
 Resource and Exit nodes are driven by arrivals, scans, and departures. Unknown
@@ -207,6 +211,14 @@ Automatic metrics use stable names:
 `trajectory(name)`, `to_dict()`, and deterministic `format_text(title=...)`.
 Metadata records `model` and `seed`. Invalid custom metric/trajectory names or
 values raise `ResultError`.
+
+A callback may request an orderly stop with `ctx.end_simulation()`. The current
+batch and scan finish, later events are left unprocessed, and the effective end
+time is the simulation time at the stop even if `until` was omitted or set
+later. This allows a scheduled Result/finish node to terminate a model itself.
+See [Example 1: Simple Teller](../examples/simple-teller.md) for a complete
+worked model using `queue_length`, metric counters, `end_simulation`, and
+positive-only Gaussian service times.
 
 ## Command-line interface
 

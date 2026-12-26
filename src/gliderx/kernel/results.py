@@ -263,6 +263,11 @@ class ResultBuilder:
         for name, value in metrics.items():
             self.set_metric(name, value)
 
+    def metric(self, name: str) -> Metric | None:
+        """Return a currently recorded metric by name, or ``None``."""
+        validated_name = _validate_name(name, label="Metric name")
+        return self._metrics.get(validated_name)
+
     def observe(
         self,
         name: str,

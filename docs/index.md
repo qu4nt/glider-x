@@ -8,8 +8,12 @@ first, and as a foundation for professional consulting applications second.
 
 !!! warning "Pre-alpha"
 
-    The project is at the engineering-foundation stage. The simulation kernel is
-    not implemented yet. Milestones and progress are tracked in the
+    Milestone M1 is implemented: the deterministic discrete-event kernel, typed
+    messages and lists, Input/Resource/Exit/Autonomous nodes, seeded random
+    streams, statistics/observers, the Python authoring API, the CLI, and
+    [Example 1: Simple Teller](examples/simple-teller.md) run end to end. Further
+    nodes, continuous simulation, and experiment/comparison tooling are under
+    development. Milestones and progress are tracked in the
     [roadmap](roadmap.md) and the GitHub issue tracker.
 
 ## What GLIDER-X aims to provide
