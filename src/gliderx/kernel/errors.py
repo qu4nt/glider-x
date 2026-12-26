@@ -139,6 +139,18 @@ class DistributionParameterError(RandomError):
     """Raised when a distribution parameter is outside its valid domain."""
 
 
+class CurveError(KernelError):
+    """Base class for curve and frequency evaluation errors."""
+
+
+class CurveDomainError(CurveError):
+    """Raised when a curve is evaluated outside its defined domain."""
+
+
+class CurveModeError(CurveError):
+    """Raised when an operation is not supported by the curve's mode."""
+
+
 class StatisticsError(KernelError):
     """Raised when statistics are misconfigured or cannot be computed."""
 

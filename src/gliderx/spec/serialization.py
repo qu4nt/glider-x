@@ -15,6 +15,9 @@ from typing import cast
 from gliderx.spec.model import (
     SPEC_VERSION,
     ConnectionSpec,
+    CurveMode,
+    CurveSpec,
+    CurveValue,
     ExperimentSpec,
     FieldSpec,
     MessageSpec,
@@ -101,6 +104,26 @@ def _connection_to_dict(connection: ConnectionSpec) -> dict[str, object]:
     }
 
 
+def _curve_scalar_to_json(value: CurveValue) -> CurveValue:
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        return float(value)
+    return str(value)
+
+
+def _curve_to_dict(curve: CurveSpec) -> dict[str, object]:
+    return {
+        "name": curve.name,
+        "mode": curve.mode.value,
+        "description": curve.description,
+        "points": [
+            [_curve_scalar_to_json(argument), _curve_scalar_to_json(value)]
+            for argument, value in curve.points
+        ],
+    }
+
+
 def _model_to_dict(model: ModelSpec) -> dict[str, object]:
     validation = validate_model(model)
     validation.raise_for_errors(context="model")
@@ -125,6 +148,7 @@ def _model_to_dict(model: ModelSpec) -> dict[str, object]:
             for message in model.messages
         ],
         "parameters": [_parameter_to_dict(parameter) for parameter in model.parameters],
+        "curves": [_curve_to_dict(curve) for curve in model.curves],
         "nodes": [_node_to_dict(node) for node in model.nodes],
         "connections": [_connection_to_dict(connection) for connection in model.connections],
     }
@@ -334,6 +358,45 @@ def _parse_connection(raw: object, path: str) -> ConnectionSpec:
     )
 
 
+def _parse_curve_scalar(raw: object, path: str) -> CurveValue:
+    if isinstance(raw, bool):
+        raise SerializationError(f"{path}: expected a finite real number or string.")
+    if isinstance(raw, (int, str)):
+        return raw
+    if isinstance(raw, float):
+        if raw != raw or raw in (float("inf"), float("-inf")):
+            raise SerializationError(f"{path}: non-finite numbers are not allowed.")
+        return raw
+    raise SerializationError(f"{path}: expected a finite real number or string.")
+
+
+def _parse_curve(raw: object, path: str) -> CurveSpec:
+    data = _mapping(raw, path)
+    _check_keys(
+        data,
+        path,
+        required=frozenset({"name", "mode", "description", "points"}),
+    )
+    points: list[tuple[CurveValue, CurveValue]] = []
+    for point_index, raw_point in enumerate(_sequence(data["points"], f"{path}.points")):
+        point_path = f"{path}.points[{point_index}]"
+        point = _sequence(raw_point, point_path)
+        if len(point) != 2:
+            raise SerializationError(f"{point_path}: expected exactly two values.")
+        points.append(
+            (
+                _parse_curve_scalar(point[0], f"{point_path}[0]"),
+                _parse_curve_scalar(point[1], f"{point_path}[1]"),
+            )
+        )
+    return CurveSpec(
+        name=_required_str(data, "name", path),
+        mode=_parse_enum(CurveMode, data["mode"], f"{path}.mode"),
+        points=tuple(points),
+        description=_required_str(data, "description", path),
+    )
+
+
 def _parse_model(data: Mapping[str, object]) -> ModelSpec:
     _check_keys(
         data,
@@ -347,6 +410,7 @@ def _parse_model(data: Mapping[str, object]) -> ModelSpec:
                 "description",
                 "messages",
                 "parameters",
+                "curves",
                 "nodes",
                 "connections",
             }
@@ -363,6 +427,10 @@ def _parse_model(data: Mapping[str, object]) -> ModelSpec:
         parameters=tuple(
             _parse_parameter(item, f"model.parameters[{index}]")
             for index, item in enumerate(_sequence(data["parameters"], "model.parameters"))
+        ),
+        curves=tuple(
+            _parse_curve(item, f"model.curves[{index}]")
+            for index, item in enumerate(_sequence(data["curves"], "model.curves"))
         ),
         nodes=tuple(
             _parse_node(item, f"model.nodes[{index}]")

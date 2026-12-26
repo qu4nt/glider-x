@@ -12,6 +12,9 @@ more variant scenarios using named metrics and a declared statistical design.
 **Continuous node.** A node whose behaviour advances continuous state variables
 by integrating differential equations between discrete events.
 
+**Curve (GFUNCTION).** A validated function of one variable defined by pairs
+of values, or a frequency distribution whose pairs carry probability weights.
+
 **Entry list (EL).** Messages waiting to be examined by a node.
 
 **Event.** A scheduled activation at a simulation time, stored in the

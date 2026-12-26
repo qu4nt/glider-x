@@ -10,6 +10,8 @@ from gliderx.spec.diagnostics import Diagnostic, DiagnosticCode, ValidationResul
 from gliderx.spec.model import (
     SPEC_VERSION,
     ConnectionSpec,
+    CurveMode,
+    CurveValue,
     ExperimentSpec,
     FieldSpec,
     ModelSpec,
@@ -198,6 +200,191 @@ def _validate_parameters(model: ModelSpec, diagnostics: list[Diagnostic]) -> Non
             value_type=parameter.value_type,
             default=parameter.default,
             label="Parameter",
+        )
+
+
+def _is_finite_curve_number(value: object, *, non_negative: bool = False) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    result = float(value)
+    if not math.isfinite(result):
+        return False
+    return not non_negative or result >= 0.0
+
+
+def _is_curve_scalar(value: object) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return math.isfinite(float(value))
+    return isinstance(value, str)
+
+
+def _is_curve_mode(value: object) -> bool:
+    return isinstance(value, CurveMode)
+
+
+def _validate_curves(model: ModelSpec, diagnostics: list[Diagnostic]) -> None:
+    seen: set[str] = set()
+    for index, curve in enumerate(model.curves):
+        name_path = f"curves[{index}].name"
+        valid_name = _validate_identifier(diagnostics, curve.name, name_path, "Curve name")
+        if valid_name:
+            if curve.name in seen:
+                _error(
+                    diagnostics,
+                    DiagnosticCode.DUPLICATE_CURVE,
+                    f"Curve {curve.name!r} is declared more than once.",
+                    name_path,
+                )
+            seen.add(curve.name)
+        curve_path = f"curves.{curve.name}" if valid_name else f"curves[{index}]"
+        if not _is_curve_mode(curve.mode):
+            allowed = ", ".join(mode.value for mode in CurveMode)
+            _error(
+                diagnostics,
+                DiagnosticCode.INVALID_CURVE_MODE,
+                f"Curve {curve.name!r} has invalid mode {curve.mode!r}; expected one of {allowed}.",
+                f"{curve_path}.mode",
+            )
+            continue
+        _validate_curve_points(curve_path, curve.mode, curve.points, diagnostics)
+
+
+def _validate_curve_points(
+    curve_path: str,
+    mode: CurveMode,
+    points: object,
+    diagnostics: list[Diagnostic],
+) -> None:
+    points_path = f"{curve_path}.points"
+    if not isinstance(points, tuple) or not points:
+        _error(
+            diagnostics,
+            DiagnosticCode.INVALID_CURVE_POINTS,
+            "Curve points must be a non-empty tuple of (argument, value) pairs.",
+            points_path,
+        )
+        return
+    raw_points = cast("tuple[object, ...]", points)
+    if mode in (CurveMode.STAIR, CurveMode.POLYG, CurveMode.SPLINE) and len(raw_points) < 2:
+        _error(
+            diagnostics,
+            DiagnosticCode.INVALID_CURVE_POINTS,
+            f"Curve mode {mode.value!r} requires at least two points.",
+            points_path,
+        )
+        return
+
+    previous_argument: float | None = None
+    seen_arguments: set[CurveValue] = set()
+    seen_valid_arguments = True
+    weights_valid = True
+    total_weight = 0.0
+    for point_index, raw_point in enumerate(raw_points):
+        point_path = f"{points_path}[{point_index}]"
+        if not isinstance(raw_point, tuple):
+            _error(
+                diagnostics,
+                DiagnosticCode.INVALID_CURVE_POINTS,
+                "Curve point must be a tuple of exactly two scalars: (argument, value).",
+                point_path,
+            )
+            seen_valid_arguments = False
+            weights_valid = False
+            continue
+        point = cast("tuple[object, ...]", raw_point)
+        if len(point) != 2:
+            _error(
+                diagnostics,
+                DiagnosticCode.INVALID_CURVE_POINTS,
+                "Curve point must be a tuple of exactly two scalars: (argument, value).",
+                point_path,
+            )
+            seen_valid_arguments = False
+            weights_valid = False
+            continue
+        argument, value = point
+        if mode in (CurveMode.STAIR, CurveMode.POLYG, CurveMode.SPLINE):
+            if not _is_finite_curve_number(argument):
+                _error(
+                    diagnostics,
+                    DiagnosticCode.INVALID_CURVE_POINTS,
+                    "Interpolating curve arguments must be finite real numbers.",
+                    f"{point_path}[0]",
+                )
+                seen_valid_arguments = False
+                continue
+            if not _is_finite_curve_number(value):
+                _error(
+                    diagnostics,
+                    DiagnosticCode.INVALID_CURVE_POINTS,
+                    "Interpolating curve values must be finite real numbers.",
+                    f"{point_path}[1]",
+                )
+                seen_valid_arguments = False
+                continue
+            numeric_argument = float(cast("int | float", argument))
+            if previous_argument is not None and numeric_argument <= previous_argument:
+                _error(
+                    diagnostics,
+                    DiagnosticCode.INVALID_CURVE_POINTS,
+                    "Curve points must have strictly increasing arguments; "
+                    f"{numeric_argument!r} follows {previous_argument!r}.",
+                    f"{point_path}[0]",
+                )
+            previous_argument = numeric_argument
+            continue
+
+        if not _is_curve_scalar(argument):
+            _error(
+                diagnostics,
+                DiagnosticCode.INVALID_CURVE_POINTS,
+                "Curve arguments must be finite real numbers or strings.",
+                f"{point_path}[0]",
+            )
+            seen_valid_arguments = False
+        else:
+            typed_argument = cast("CurveValue", argument)
+            if typed_argument in seen_arguments:
+                _error(
+                    diagnostics,
+                    DiagnosticCode.INVALID_CURVE_POINTS,
+                    f"Curve argument {argument!r} is repeated; arguments must be unique.",
+                    f"{point_path}[0]",
+                )
+            seen_arguments.add(typed_argument)
+        if mode is CurveMode.DISC:
+            if not _is_curve_scalar(value):
+                _error(
+                    diagnostics,
+                    DiagnosticCode.INVALID_CURVE_POINTS,
+                    "DISC curve values must be finite real numbers or strings.",
+                    f"{point_path}[1]",
+                )
+            continue
+        if not _is_finite_curve_number(value, non_negative=True):
+            _error(
+                diagnostics,
+                DiagnosticCode.INVALID_CURVE_POINTS,
+                "FREQ curve weights must be finite non-negative real numbers.",
+                f"{point_path}[1]",
+            )
+            weights_valid = False
+            continue
+        total_weight += float(cast("int | float", value))
+
+    if (
+        mode is CurveMode.FREQ
+        and seen_valid_arguments
+        and weights_valid
+        and (not math.isfinite(total_weight) or total_weight <= 0.0)
+    ):
+        _error(
+            diagnostics,
+            DiagnosticCode.INVALID_CURVE_POINTS,
+            "FREQ curves require a finite total weight greater than zero.",
+            points_path,
         )
 
 
@@ -462,6 +649,7 @@ def validate_model(model: ModelSpec) -> ValidationResult:
         )
     message_names = _validate_messages(model, diagnostics)
     _validate_parameters(model, diagnostics)
+    _validate_curves(model, diagnostics)
     nodes_by_id, ports_by_node = _validate_nodes(model, message_names, diagnostics)
     _validate_connections(model, nodes_by_id, ports_by_node, diagnostics)
     return ValidationResult(tuple(diagnostics))

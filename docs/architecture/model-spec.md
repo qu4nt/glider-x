@@ -16,6 +16,7 @@ classDiagram
     ModelSpec "1" --> "*" MessageSpec
     MessageSpec "1" --> "*" FieldSpec
     ModelSpec "1" --> "*" ParameterSpec
+    ModelSpec "1" --> "*" CurveSpec
     ModelSpec "1" --> "*" NodeSpec
     ModelSpec "1" --> "*" ConnectionSpec
     NodeSpec "1" --> "*" PortSpec
@@ -30,13 +31,14 @@ absent.
 
 | Object | Purpose | Key fields |
 |---|---|---|
-| `ModelSpec` | Complete network definition. | `id`, `name`, `description`, `messages`, `parameters`, `nodes`, `connections`, `schema_version` |
+| `ModelSpec` | Complete network definition. | `id`, `name`, `description`, `messages`, `parameters`, `curves`, `nodes`, `connections`, `schema_version` |
 | `NodeSpec` | One node in the network. | `id`, `kind`, `ports`, `config`, `native`, `description` |
 | `PortSpec` | Named input or output on a node. | `name`, `direction`, `message_type` |
 | `ConnectionSpec` | Directed link between nodes. | `source`, `target`, `source_port`, `target_port` |
 | `MessageSpec` | Named message schema. | `name`, `fields`, `description` |
 | `FieldSpec` | Typed field in a message. | `name`, `value_type`, `default`, `description` |
 | `ParameterSpec` | Model-level parameter. | `name`, `value_type`, `default`, `description` |
+| `CurveSpec` | Named empirical or frequency curve (`GFUNCTIONS`). | `name`, `mode`, `points`, `description` |
 | `NativeComponent` | Non-portable Python behaviour boundary. | `name`, `handler`, `version` |
 | `ExperimentSpec` | Run settings independent of a model version. | `name`, `horizon`, `replications`, `seed`, `schema_version` |
 
@@ -52,6 +54,11 @@ records only what the node is.
 Message fields and parameters use `ValueType`: `real`, `integer`, `boolean`, or
 `string`. Defaults are optional scalars. `None` means "no default" in v0.1.
 Integer defaults are rejected for boolean and real defaults must be finite.
+
+Curves use `CurveMode`: `disc`, `stair`, `polyg`, `spline`, or `freq`. Each curve
+carries a tuple of `(argument, value)` scalar points. Curve semantics, boundary
+rules, and frequency sampling are documented in
+[Curves and frequency functions](curves-and-frequencies.md).
 
 Node `config` is an immutable tuple of key/value pairs. Values are JSON-compatible
 scalars or nested tuples; lists and dictionaries are rejected so that specs stay
@@ -70,10 +77,12 @@ Validation diagnostics use paths to identify the offending element:
 - `parameters.capacity.default`
 - `nodes.teller.ports.out.message_type`
 - `nodes.teller.config.capacity`
+- `curves.vessel_kind.points[1][1]`
 - `connections[0].target_port`
 
-Use `ModelSpec.get_node()`, `get_message()`, and `get_parameter()` (and the
-corresponding node/message lookups) to inspect a model after construction.
+Use `ModelSpec.get_node()`, `get_message()`, `get_parameter()`, and
+`get_curve()` (and the corresponding node/message lookups) to inspect a model
+after construction.
 
 ## Validation
 
@@ -88,6 +97,10 @@ The v0.1 rules cover:
 - unique message, field, parameter, node, and port names;
 - a model must contain at least one node;
 - message/parameter defaults and value types;
+- unique curve names, valid curve modes, and valid curve points for each mode
+  (strictly increasing numeric arguments for interpolating modes, unique
+  arguments for discrete/frequency curves, finite numeric values, non-negative
+  frequency weights with a positive total);
 - node kinds, port directions, and references to declared message schemas;
 - connection endpoints, port existence, port direction, and message-type
   compatibility between a source output and target input;

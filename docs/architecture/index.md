@@ -55,7 +55,10 @@ in the example catalogue and relevant ADRs.
 ## Specification
 
 The immutable model and experiment specification objects are documented in
-[Model specification v0.1](model-spec.md). The deterministic clock, event
+[Model specification v0.1](model-spec.md). Empirical curve interpolation,
+frequency sampling, and portable curve specifications are documented in
+[Curves and frequency functions](curves-and-frequencies.md). The deterministic
+clock, event
 scheduler, and bounded reaction loop are documented in
 [Kernel scheduler and reaction loop](kernel-scheduler.md). Message identity,
 lineage, typed payloads, list ownership, and list events are documented in

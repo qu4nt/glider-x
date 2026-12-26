@@ -13,6 +13,7 @@ nav = [
   { "Architecture" = [
     { "Overview" = "architecture/index.md" },
     { "Model specification v0.1" = "architecture/model-spec.md" },
+    { "Curves and frequency functions" = "architecture/curves-and-frequencies.md" },
     { "Kernel scheduler and reaction loop" = "architecture/kernel-scheduler.md" },
     { "Messages, identity, and lists" = "architecture/messages-and-lists.md" },
     { "Core node runtime" = "architecture/core-nodes.md" },
