@@ -2,6 +2,7 @@
 
 from gliderx.kernel.clock import SimulationClock
 from gliderx.kernel.errors import (
+    DistributionParameterError,
     DuplicateMessageTypeError,
     ForeignMessageError,
     InvalidCapacityError,
@@ -16,12 +17,15 @@ from gliderx.kernel.errors import (
     NodeConfigurationError,
     NodeError,
     NodeStateError,
+    RandomConfigurationError,
+    RandomError,
     ReactionCycleError,
     ReactionLimitError,
     ReactionLoopError,
     ReactionStateError,
     RoutingError,
     SchedulerError,
+    StreamKeyError,
     UnknownMessageTypeError,
 )
 from gliderx.kernel.messages import (
@@ -48,6 +52,11 @@ from gliderx.kernel.nodes import (
     ResourceNode,
     ServiceTimeSource,
 )
+from gliderx.kernel.random import (
+    RNG_ALGORITHM,
+    RandomStream,
+    RandomStreams,
+)
 from gliderx.kernel.reaction import (
     DEFAULT_MAX_REACTION_ITERATIONS,
     ReactionGuard,
@@ -70,11 +79,13 @@ from gliderx.kernel.trace import TraceCallback, TraceKind, TraceRecord
 
 __all__ = [
     "DEFAULT_MAX_REACTION_ITERATIONS",
+    "RNG_ALGORITHM",
     "ActivationHandler",
     "Allocation",
     "AutonomousNode",
     "ConnectionMap",
     "ConnectionTargets",
+    "DistributionParameterError",
     "DuplicateMessageTypeError",
     "EventAction",
     "EventHandle",
@@ -107,6 +118,10 @@ __all__ = [
     "NodeError",
     "NodeStateError",
     "PayloadSource",
+    "RandomConfigurationError",
+    "RandomError",
+    "RandomStream",
+    "RandomStreams",
     "ReactionCycleError",
     "ReactionGuard",
     "ReactionLimitError",
@@ -122,6 +137,7 @@ __all__ = [
     "SchedulerError",
     "ServiceTimeSource",
     "SimulationClock",
+    "StreamKeyError",
     "TraceCallback",
     "TraceKind",
     "TraceRecord",

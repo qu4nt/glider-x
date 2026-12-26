@@ -10,7 +10,7 @@ its context, decision, consequences, and status.
 | [0002](0002-core-extension-boundary.md) | Core and extension boundary | Accepted |
 | [0003](0003-model-spec-and-native-components.md) | Versioned model specification and native components | Accepted |
 | [0004](0004-discrete-event-semantics.md) | Discrete-event, scanning, and resource semantics | Proposed |
-| [0005](0005-random-streams-and-reproducibility.md) | Random streams and reproducibility | Proposed |
+| [0005](0005-random-streams-and-reproducibility.md) | Random streams and reproducibility | Accepted |
 | [0006](0006-scenario-comparison.md) | Experiments and scenario comparison | Proposed |
 | [0007](0007-web-platform.md) | Web platform and execution isolation | Proposed |
 | [0008](0008-license-and-legacy-materials.md) | License and legacy materials | Accepted |
