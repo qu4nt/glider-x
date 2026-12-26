@@ -59,7 +59,9 @@ The immutable model and experiment specification objects are documented in
 scheduler, and bounded reaction loop are documented in
 [Kernel scheduler and reaction loop](kernel-scheduler.md). Message identity,
 lineage, typed payloads, list ownership, and list events are documented in
-[Messages, identity, and message lists](messages-and-lists.md).
+[Messages, identity, and message lists](messages-and-lists.md). The Input,
+Resource, Exit, and Autonomous runtimes and network routing are documented in
+[Core node runtime](core-nodes.md).
 
 ## Related decisions
 

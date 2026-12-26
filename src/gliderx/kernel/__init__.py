@@ -1,9 +1,10 @@
-"""Discrete-event simulation kernel: clock, scheduler, reaction loop, and traces."""
+"""Discrete-event simulation kernel: scheduling, messages, nodes, and traces."""
 
 from gliderx.kernel.clock import SimulationClock
 from gliderx.kernel.errors import (
     DuplicateMessageTypeError,
     ForeignMessageError,
+    InvalidCapacityError,
     InvalidPriorityError,
     InvalidTimeError,
     KernelError,
@@ -12,10 +13,14 @@ from gliderx.kernel.errors import (
     MessageOwnershipError,
     MessageSchemaError,
     MessageValidationError,
+    NodeConfigurationError,
+    NodeError,
+    NodeStateError,
     ReactionCycleError,
     ReactionLimitError,
     ReactionLoopError,
     ReactionStateError,
+    RoutingError,
     SchedulerError,
     UnknownMessageTypeError,
 )
@@ -29,12 +34,31 @@ from gliderx.kernel.messages import (
     MessageId,
     MessageList,
 )
+from gliderx.kernel.nodes import (
+    ActivationHandler,
+    Allocation,
+    AutonomousNode,
+    ExitNode,
+    InputNode,
+    InterarrivalSource,
+    Node,
+    NodeContext,
+    PayloadSource,
+    ReceiveHandler,
+    ResourceNode,
+    ServiceTimeSource,
+)
 from gliderx.kernel.reaction import (
     DEFAULT_MAX_REACTION_ITERATIONS,
     ReactionGuard,
     ReactionLoop,
     ReactionResult,
     ReactionStepFn,
+)
+from gliderx.kernel.runtime import (
+    ConnectionMap,
+    ConnectionTargets,
+    NetworkRuntime,
 )
 from gliderx.kernel.scheduler import (
     EventAction,
@@ -46,11 +70,20 @@ from gliderx.kernel.trace import TraceCallback, TraceKind, TraceRecord
 
 __all__ = [
     "DEFAULT_MAX_REACTION_ITERATIONS",
+    "ActivationHandler",
+    "Allocation",
+    "AutonomousNode",
+    "ConnectionMap",
+    "ConnectionTargets",
     "DuplicateMessageTypeError",
     "EventAction",
     "EventHandle",
     "EventStatus",
+    "ExitNode",
     "ForeignMessageError",
+    "InputNode",
+    "InterarrivalSource",
+    "InvalidCapacityError",
     "InvalidPriorityError",
     "InvalidTimeError",
     "KernelError",
@@ -67,6 +100,13 @@ __all__ = [
     "MessageOwnershipError",
     "MessageSchemaError",
     "MessageValidationError",
+    "NetworkRuntime",
+    "Node",
+    "NodeConfigurationError",
+    "NodeContext",
+    "NodeError",
+    "NodeStateError",
+    "PayloadSource",
     "ReactionCycleError",
     "ReactionGuard",
     "ReactionLimitError",
@@ -75,8 +115,12 @@ __all__ = [
     "ReactionResult",
     "ReactionStateError",
     "ReactionStepFn",
+    "ReceiveHandler",
+    "ResourceNode",
+    "RoutingError",
     "Scheduler",
     "SchedulerError",
+    "ServiceTimeSource",
     "SimulationClock",
     "TraceCallback",
     "TraceKind",

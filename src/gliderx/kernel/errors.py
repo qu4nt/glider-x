@@ -101,3 +101,23 @@ class MessageOwnershipError(MessageError):
 
 class MessageNotInListError(MessageError):
     """Raised when removing a message that is not present in a list."""
+
+
+class NodeError(KernelError):
+    """Base class for node configuration and runtime errors."""
+
+
+class NodeConfigurationError(NodeError):
+    """Raised when nodes, connections, or node callbacks are misconfigured."""
+
+
+class InvalidCapacityError(NodeConfigurationError):
+    """Raised when a resource capacity is not a positive finite number."""
+
+
+class RoutingError(NodeError):
+    """Raised when a message cannot be routed to a valid destination."""
+
+
+class NodeStateError(NodeError):
+    """Raised when an operation is invalid for a node's current role or state."""
