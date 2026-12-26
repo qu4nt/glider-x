@@ -117,10 +117,12 @@ endpoints return that endpoint. `bernoulli(0)` and `bernoulli(1)` return
 `False` and `True` directly.
 
 These base methods correspond to the legacy `UNIF`, `UNIFI`, `EXPO`, `NORM`,
-`TRIA`, and `BER` families. Legacy `GAUSS` (a positive-valued normal variant),
-Erlang, gamma, beta, binomial, Poisson, lognormal, Weibull, and multivariate
-generation are scheduled for the later distribution-expansion issue and are not
-part of this milestone.
+`TRIA`, and `BER` families. Legacy `GAUSS` (a positive-only normal variant) is
+provided at the authoring layer in `gliderx.distributions.positive_normal`,
+together with declarative `Distribution` specifications used by Input and
+Resource nodes. Erlang, gamma, beta, binomial, Poisson, lognormal, Weibull, and
+multivariate generation are scheduled for the later distribution-expansion issue
+and are not part of this milestone.
 
 ## Reproducibility guarantees
 

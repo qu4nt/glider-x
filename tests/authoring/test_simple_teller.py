@@ -9,15 +9,16 @@ from typing import Any, cast
 import pytest
 
 from examples.simple_teller import (
+    METRIC_QUEUE_OVER_20,
     QUEUE_THRESHOLD,
     Customer,
     SimpleTellerParameters,
     build_model,
     run_example,
-    sample_positive_gaussian,
 )
 from gliderx import AuthoringError
 from gliderx.cli import main
+from gliderx.distributions import positive_normal
 from gliderx.kernel import RandomStreams
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +32,7 @@ def test_parameters_expose_legacy_defaults_and_validate() -> None:
     assert params.service_sd == 0.8
     assert params.horizon == 1000.0
     assert QUEUE_THRESHOLD == 20
+    assert METRIC_QUEUE_OVER_20 == "arrivals_with_queue_over_20"
     assert Customer.message_type == "customer"
 
     for kwargs, message in (
@@ -48,13 +50,13 @@ def test_parameters_expose_legacy_defaults_and_validate() -> None:
 
 def test_positive_gaussian_distribution_matches_positive_only_semantics() -> None:
     stream = RandomStreams(2026).stream("gauss.check")
-    values = [sample_positive_gaussian(stream, 0.5, 1.0) for _ in range(2000)]
+    values = [positive_normal(stream, 0.5, 1.0) for _ in range(2000)]
 
     assert all(value > 0.0 for value in values)
     # For a normal conditioned on x > 0, mean is mu + sigma*phi(mu/sigma)/Phi(mu/sigma).
     # With mu=0.5, sigma=1.0 the conditional mean is about 1.009.
     assert sum(values) / len(values) == pytest.approx(1.009, abs=0.08)
-    assert sample_positive_gaussian(stream, 3.5, 0.0) == 3.5
+    assert positive_normal(stream, 3.5, 0.0) == 3.5
 
 
 def test_default_example_runs_noninteractively_with_legacy_parameters() -> None:
@@ -70,8 +72,6 @@ def test_default_example_runs_noninteractively_with_legacy_parameters() -> None:
 
     assert values["simulation.end_time"] == 1000.0
     assert values["result.reported_at"] == 1000.0
-    assert values["result.generated_arrivals"] == generated
-    assert values["result.arrivals_with_queue_over_20"] == values["arrivals_with_queue_over_20"]
     assert values["arrivals_with_queue_over_20"] == 2
 
     # Message conservation: every generated customer has exited or is queued/in service.
@@ -92,8 +92,9 @@ def test_default_example_runs_noninteractively_with_legacy_parameters() -> None:
     assert cast("float", values["queue.IL_teller.wait.mean"]) == pytest.approx(3.8, abs=0.3)
 
     report = result.format_text(title="Simple Teller")
+    assert "arrivals.generated = 251" in report
     assert "arrivals_with_queue_over_20 = 2" in report
-    assert "result.arrivals_with_queue_over_20 = 2" in report
+    assert "result.reported_at = 1000.0" in report
     assert "exit.exit.count = 242" in report
 
 
@@ -117,7 +118,6 @@ def test_congested_seed_exercises_queue_threshold_counter() -> None:
     over_threshold = cast("int", values["arrivals_with_queue_over_20"])
     generated = cast("int", values["arrivals.generated"])
     assert 0 < over_threshold < generated
-    assert values["result.arrivals_with_queue_over_20"] == over_threshold
     assert cast("int", values["queue.EL_teller.length.peak"]) > QUEUE_THRESHOLD
     assert generated == (
         cast("int", values["exit.exit.count"])
@@ -137,7 +137,6 @@ def test_parameter_changes_move_metrics_in_expected_direction() -> None:
     )
     assert low_load["exit.exit.sojourn.mean"] < high_load["exit.exit.sojourn.mean"]
     assert low_load["arrivals_with_queue_over_20"] == 0
-    assert low_load["result.generated_arrivals"] == low_load["arrivals.generated"]
 
     shorter = run_example(SimpleTellerParameters(horizon=250.0), seed=42).metric_values()
     assert shorter["simulation.end_time"] == 250.0
@@ -159,8 +158,8 @@ def test_cli_runs_example_without_until_and_stops_at_result_node(
     assert data["metadata"] == {"model": "simple_teller", "seed": 42}
     assert metrics["simulation.end_time"]["value"] == 1000.0
     assert metrics["result.reported_at"]["value"] == 1000.0
-    assert metrics["result.generated_arrivals"]["value"] == 251
-    assert metrics["result.arrivals_with_queue_over_20"]["value"] == 2
+    assert metrics["arrivals.generated"]["value"] == 251
+    assert metrics["arrivals_with_queue_over_20"]["value"] == 2
 
     # A shorter explicit horizon stops before the Result node at 1000.
     assert main(["run", str(EXAMPLE_PATH), "--seed", "42", "--until", "250", "--json"]) == 0

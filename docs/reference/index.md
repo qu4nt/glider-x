@@ -14,6 +14,16 @@ This reference is generated from the Python source with `mkdocstrings`.
 
 ::: gliderx.messages
 
+## Distributions
+
+::: gliderx.distributions
+
+## Utilities and parameter validation
+
+::: gliderx.utils
+
+::: gliderx.validation
+
 ## Specification
 
 ::: gliderx.spec

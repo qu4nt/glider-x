@@ -15,13 +15,17 @@ from gliderx.authoring import (
     Resource,
     SimulationSession,
 )
+from gliderx.distributions import Distribution
 from gliderx.errors import AuthoringError
 from gliderx.kernel.results import Metric, MetricValue, SimulationResult, Trajectory
 from gliderx.messages import Message
+from gliderx.utils import finite_number
+from gliderx.validation import NonNegative, Positive, parameters
 
 __all__ = [
     "AuthoringError",
     "Autonomous",
+    "Distribution",
     "Exit",
     "Input",
     "Message",
@@ -30,11 +34,15 @@ __all__ = [
     "Model",
     "ModelContext",
     "Node",
+    "NonNegative",
+    "Positive",
     "Resource",
     "SimulationResult",
     "SimulationSession",
     "Trajectory",
     "__version__",
+    "finite_number",
+    "parameters",
 ]
 
 __version__ = "0.1.0.dev0"
