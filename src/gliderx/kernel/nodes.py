@@ -26,6 +26,7 @@ from gliderx.kernel.messages import (
     MessageId,
     MessageList,
 )
+from gliderx.kernel.observers import ExitEvent, ResourceEvent, ResourceEventKind
 from gliderx.kernel.scheduler import EventHandle
 from gliderx.spec.model import NodeKind
 
@@ -391,6 +392,17 @@ class ExitNode(Node):
             self.entry_list.remove(message, at_time=ctx.now)
             if self._on_receive is not None:
                 self._on_receive(ctx, message)
+            self.network._publish(  # pyright: ignore[reportPrivateUsage]
+                ExitEvent(
+                    node_id=self.id,
+                    time=ctx.now,
+                    message_id=message.id,
+                    message_type=message.message_type,
+                    root_id=message.root_id,
+                    created_at=message.created_at,
+                    sojourn_time=ctx.now - message.created_at,
+                )
+            )
             processed += 1
         return processed > 0
 
@@ -499,6 +511,20 @@ class ResourceNode(Node):
             self._allocations[message] = allocation
             self._in_use += allocation.amount
             self._schedule_departure(ctx, allocation)
+            self.network._publish(  # pyright: ignore[reportPrivateUsage]
+                ResourceEvent(
+                    kind=ResourceEventKind.ADMITTED,
+                    node_id=self.id,
+                    time=ctx.now,
+                    message_id=message.id,
+                    amount=allocation.amount,
+                    capacity=self._capacity,
+                    in_use=self._in_use,
+                    available=self.available,
+                    admitted_at=allocation.admitted_at,
+                    departure_at=allocation.departure_at,
+                )
+            )
             admitted += 1
         return admitted > 0
 
@@ -526,10 +552,25 @@ class ResourceNode(Node):
                 f"Departure fired for an inactive allocation of message "
                 f"{allocation.message.id} on resource {self.id!r}."
             )
-        self.internal_list.remove(allocation.message, at_time=self.network.now)
+        now = self.network.now
+        self.internal_list.remove(allocation.message, at_time=now)
         del self._allocations[allocation.message]
         self._in_use -= allocation.amount
         if self._in_use < _EPSILON:
             self._in_use = 0.0
+        self.network._publish(  # pyright: ignore[reportPrivateUsage]
+            ResourceEvent(
+                kind=ResourceEventKind.DEPARTED,
+                node_id=self.id,
+                time=now,
+                message_id=allocation.message.id,
+                amount=allocation.amount,
+                capacity=self._capacity,
+                in_use=self._in_use,
+                available=self.available,
+                admitted_at=allocation.admitted_at,
+                departure_at=now,
+            )
+        )
         ctx = NodeContext(self.network, self)
         ctx.send(allocation.message)

@@ -63,7 +63,10 @@ lineage, typed payloads, list ownership, and list events are documented in
 Resource, Exit, and Autonomous runtimes and network routing are documented in
 [Core node runtime](core-nodes.md). Keyed random streams, overrides,
 antithetic sampling, and base distributions are documented in
-[Seeded random streams](random-streams.md).
+[Seeded random streams](random-streams.md). Online accumulators, queue, resource,
+and exit metrics, observer events, result snapshots, and stable metric names are
+documented in
+[Statistics, results, and observers](statistics-results-observers.md).
 
 ## Related decisions
 

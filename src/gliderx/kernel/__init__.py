@@ -1,4 +1,4 @@
-"""Discrete-event simulation kernel: scheduling, messages, nodes, and traces."""
+"""Discrete-event simulation kernel: scheduling, messages, nodes, stats, and traces."""
 
 from gliderx.kernel.clock import SimulationClock
 from gliderx.kernel.errors import (
@@ -23,8 +23,10 @@ from gliderx.kernel.errors import (
     ReactionLimitError,
     ReactionLoopError,
     ReactionStateError,
+    ResultError,
     RoutingError,
     SchedulerError,
+    StatisticsError,
     StreamKeyError,
     UnknownMessageTypeError,
 )
@@ -52,6 +54,14 @@ from gliderx.kernel.nodes import (
     ResourceNode,
     ServiceTimeSource,
 )
+from gliderx.kernel.observers import (
+    ExitEvent,
+    Observation,
+    Observer,
+    ObserverHub,
+    ResourceEvent,
+    ResourceEventKind,
+)
 from gliderx.kernel.random import (
     RNG_ALGORITHM,
     RandomStream,
@@ -64,6 +74,13 @@ from gliderx.kernel.reaction import (
     ReactionResult,
     ReactionStepFn,
 )
+from gliderx.kernel.results import (
+    Metric,
+    MetricValue,
+    ResultBuilder,
+    SimulationResult,
+    Trajectory,
+)
 from gliderx.kernel.runtime import (
     ConnectionMap,
     ConnectionTargets,
@@ -74,6 +91,18 @@ from gliderx.kernel.scheduler import (
     EventHandle,
     EventStatus,
     Scheduler,
+)
+from gliderx.kernel.stats import (
+    ExitStats,
+    ExitSummary,
+    QueueStats,
+    QueueSummary,
+    ResourceStats,
+    ResourceSummary,
+    RunningMoments,
+    SampleSummary,
+    TimeWeightedStats,
+    TimeWeightedSummary,
 )
 from gliderx.kernel.trace import TraceCallback, TraceKind, TraceRecord
 
@@ -90,7 +119,10 @@ __all__ = [
     "EventAction",
     "EventHandle",
     "EventStatus",
+    "ExitEvent",
     "ExitNode",
+    "ExitStats",
+    "ExitSummary",
     "ForeignMessageError",
     "InputNode",
     "InterarrivalSource",
@@ -111,13 +143,20 @@ __all__ = [
     "MessageOwnershipError",
     "MessageSchemaError",
     "MessageValidationError",
+    "Metric",
+    "MetricValue",
     "NetworkRuntime",
     "Node",
     "NodeConfigurationError",
     "NodeContext",
     "NodeError",
     "NodeStateError",
+    "Observation",
+    "Observer",
+    "ObserverHub",
     "PayloadSource",
+    "QueueStats",
+    "QueueSummary",
     "RandomConfigurationError",
     "RandomError",
     "RandomStream",
@@ -131,15 +170,28 @@ __all__ = [
     "ReactionStateError",
     "ReactionStepFn",
     "ReceiveHandler",
+    "ResourceEvent",
+    "ResourceEventKind",
     "ResourceNode",
+    "ResourceStats",
+    "ResourceSummary",
+    "ResultBuilder",
+    "ResultError",
     "RoutingError",
+    "RunningMoments",
+    "SampleSummary",
     "Scheduler",
     "SchedulerError",
     "ServiceTimeSource",
     "SimulationClock",
+    "SimulationResult",
+    "StatisticsError",
     "StreamKeyError",
+    "TimeWeightedStats",
+    "TimeWeightedSummary",
     "TraceCallback",
     "TraceKind",
     "TraceRecord",
+    "Trajectory",
     "UnknownMessageTypeError",
 ]
