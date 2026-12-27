@@ -52,7 +52,15 @@ from gliderx.reporting import (
 from gliderx.scenario import ScenarioInput
 from gliderx.spec.model import CurveMode
 from gliderx.utils import finite_number
-from gliderx.validation import NonNegative, Positive, Probability, TupleOf, parameters
+from gliderx.validation import (
+    Finite,
+    NonNegative,
+    Positive,
+    PositiveInt,
+    Probability,
+    TupleOf,
+    parameters,
+)
 
 __all__ = [
     "Array",
@@ -67,6 +75,7 @@ __all__ = [
     "Distribution",
     "Enum",
     "Exit",
+    "Finite",
     "FrequencyTable",
     "Gate",
     "General",
@@ -81,6 +90,7 @@ __all__ = [
     "NodeCollection",
     "NonNegative",
     "Positive",
+    "PositiveInt",
     "Probability",
     "Resource",
     "ResultTable",

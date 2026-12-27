@@ -580,9 +580,10 @@ result = model.run(
   `int`, `bool`, `str`). Omit `value_type` to infer it from the default. Defaults
   and run overrides are normalized and validated; overrides are checked before
   any callback runs. Unknown input names are rejected.
-- `constraint` accepts a `FieldConstraint` such as `gx.Positive()`,
-  `gx.NonNegative()`, `gx.Probability()`, or a custom subclass; constraints apply to defaults and
-  overrides after type coercion.
+- `constraint` accepts a `FieldConstraint` such as `gx.Finite()`,
+  `gx.Positive()`, `gx.PositiveInt()`, `gx.NonNegative()`, `gx.Probability()`,
+  or a custom subclass; constraints apply to defaults and overrides after type
+  coercion.
 - `model.inputs`, `model.input(name)`, `model.get_input(name)`, and
   `model.resolve_inputs(overrides)` inspect/resolve definitions. Resolved values
   are recorded in result metadata as `input.<name>`.
@@ -609,15 +610,19 @@ class Scenario:
     spread: Annotated[float, gx.NonNegative()] = 0.8
 ```
 
+`gx.Finite()` accepts any finite real number and normalizes it to `float`;
 `gx.Positive()` requires a finite number strictly greater than zero;
-`gx.NonNegative()` requires a finite non-negative number; `gx.Probability()`
-requires a finite number in `[0, 1]`. `gx.TupleOf(length, constraint)`
-declaratively validates and normalizes fixed-length tuples item by item, such as
+`gx.PositiveInt()` requires a positive integer (booleans and floats are
+rejected); `gx.NonNegative()` requires a finite non-negative number;
+`gx.Probability()` requires a finite number in `[0, 1]`.
+`gx.TupleOf(length, constraint)` declaratively validates and normalizes
+fixed-length tuples item by item, such as
 `Annotated[tuple[float, float], gx.TupleOf(2, gx.Positive())]`. Booleans, NaN,
 and infinities are rejected with `AuthoringError`; valid ints are normalised to
-floats. Use `@gx.parameters(frozen=False, slots=False)` to opt out of either
-dataclass default. `gliderx.utils.finite_number` is the shared finite-number
-validator used by constraints and available for custom validation.
+floats where a real-valued constraint applies. Use
+`@gx.parameters(frozen=False, slots=False)` to opt out of either dataclass
+default. `gliderx.utils.finite_number` is the shared finite-number validator
+used by constraints and available for custom validation.
 
 ## Distributions
 
@@ -827,6 +832,13 @@ integer `ValueType.INTEGER` value, and convert live views back to enum members
 so comparisons and identity checks remain natural. `gx.Enum.names()`,
 `values()`, `from_name()`, and `from_value()` are convenience helpers.
 `Enum` values can also index arrays and drive `Array.for_enum`.
+
+Enum message fields are also the recommended portable representation for
+procedure-typed fields: store the procedure selector enum in the message, then
+dispatch explicitly to native Python handler callbacks keyed by that enum in
+model code. Callables stay out of serializable message payloads; see
+[Example 4: Bank Teller with Two Functions](../examples/bank-teller.md) for a
+worked handler-map pattern.
 
 ## Typed messages
 

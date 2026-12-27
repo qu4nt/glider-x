@@ -143,9 +143,10 @@ result = model.run(seed=42, until=1000.0, inputs={"mean_interarrival": 5.0})
   `int`, `bool`, `str`). When `value_type` is omitted it is inferred from the
   default; defaults and overrides are normalized and validated at construction
   and before each run.
-- `constraint` accepts a `FieldConstraint` such as `gx.Positive()`,
-  `gx.NonNegative()`, `gx.Probability()`, or a custom subclass; constraints run after type
-  validation on both defaults and overrides.
+- `constraint` accepts a `FieldConstraint` such as `gx.Finite()`,
+  `gx.Positive()`, `gx.PositiveInt()`, `gx.NonNegative()`, `gx.Probability()`,
+  or a custom subclass; constraints run after type validation on both defaults
+  and overrides.
 - `model.inputs`, `model.input(name)`, and `model.resolve_inputs(overrides)`
   inspect/resolve definitions. `Model.run(..., inputs=...)` and
   `Model.session(..., inputs=...)` validate overrides (unknown or invalid
