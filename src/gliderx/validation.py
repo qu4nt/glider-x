@@ -42,6 +42,14 @@ class FieldConstraint:
 
 
 @stdlib_dataclass(frozen=True, slots=True)
+class Finite(FieldConstraint):
+    """Constraint requiring any finite real number."""
+
+    def validate(self, name: str, value: object) -> float:
+        return finite_number(value, name=name)
+
+
+@stdlib_dataclass(frozen=True, slots=True)
 class Positive(FieldConstraint):
     """Constraint requiring a finite number strictly greater than zero."""
 
@@ -50,6 +58,18 @@ class Positive(FieldConstraint):
         if number <= 0.0:
             raise AuthoringError(f"{name} must be positive, got {value!r}.")
         return number
+
+
+@stdlib_dataclass(frozen=True, slots=True)
+class PositiveInt(FieldConstraint):
+    """Constraint requiring an integer strictly greater than zero."""
+
+    def validate(self, name: str, value: object) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise AuthoringError(f"{name} must be an integer, got {value!r}.")
+        if value <= 0:
+            raise AuthoringError(f"{name} must be a positive integer, got {value!r}.")
+        return value
 
 
 @stdlib_dataclass(frozen=True, slots=True)
@@ -185,4 +205,13 @@ def parameters[T](
     return decorate(cls)
 
 
-__all__ = ["FieldConstraint", "NonNegative", "Positive", "Probability", "TupleOf", "parameters"]
+__all__ = [
+    "FieldConstraint",
+    "Finite",
+    "NonNegative",
+    "Positive",
+    "PositiveInt",
+    "Probability",
+    "TupleOf",
+    "parameters",
+]

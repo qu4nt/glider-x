@@ -93,6 +93,34 @@ def test_probability_and_fixed_tuple_constraints_are_declarative() -> None:
         gx.TupleOf(2, cast("Any", "positive"))
 
 
+def test_finite_and_positive_int_constraints_validate_and_normalize() -> None:
+    @gx.parameters
+    class Scenario:
+        balance: Annotated[float, gx.Finite()] = 0
+        stages: Annotated[int, gx.PositiveInt()] = 4
+
+    scenario = Scenario()
+    assert scenario.balance == 0.0
+    assert isinstance(scenario.balance, float)
+    assert scenario.stages == 4
+    assert Scenario(balance=-12.5, stages=1).balance == -12.5
+    assert Scenario(balance=-0.0).balance == 0.0
+
+    for kwargs, message in (
+        ({"balance": float("nan")}, "balance must be a finite number"),
+        ({"balance": float("inf")}, "balance must be a finite number"),
+        ({"balance": True}, "balance must be a finite number"),
+        ({"balance": "1"}, "balance must be a finite number"),
+        ({"stages": 0}, "stages must be a positive integer"),
+        ({"stages": -1}, "stages must be a positive integer"),
+        ({"stages": 2.0}, "stages must be an integer"),
+        ({"stages": True}, "stages must be an integer"),
+        ({"stages": "2"}, "stages must be an integer"),
+    ):
+        with pytest.raises(AuthoringError, match=message):
+            Scenario(**cast("Any", kwargs))
+
+
 def test_parameters_decorator_preserves_existing_post_init() -> None:
     @gx.parameters
     class Doubled:
