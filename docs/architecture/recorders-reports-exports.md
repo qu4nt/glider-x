@@ -144,7 +144,7 @@ result = model.run(seed=42, until=1000.0, inputs={"mean_interarrival": 5.0})
   default; defaults and overrides are normalized and validated at construction
   and before each run.
 - `constraint` accepts a `FieldConstraint` such as `gx.Positive()`,
-  `gx.NonNegative()`, or a custom subclass; constraints run after type
+  `gx.NonNegative()`, `gx.Probability()`, or a custom subclass; constraints run after type
   validation on both defaults and overrides.
 - `model.inputs`, `model.input(name)`, and `model.resolve_inputs(overrides)`
   inspect/resolve definitions. `Model.run(..., inputs=...)` and

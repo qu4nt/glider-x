@@ -116,8 +116,10 @@ flowchart LR
 | `mean_wait` | `(40.0, 39.0, 12.0, 62.0)` | `MeanWait[1..4]` |
 | `std_dev_wait` | `(4.0, 5.0, 3.0, 12.0)` | `DeviWait[1..4]` |
 
-Validation checks positive durations, finite positive wait means, non-negative
-wait deviations, and `0.0 <= rejection_probability <= 1.0`.
+Declarative constraints validate every field: `gx.Positive()` for positive
+durations and wait means, `gx.Probability()` for `rejection_probability` in
+`[0, 1]`, `gx.TupleOf(4, gx.Positive())` for the four mean waits, and
+`gx.TupleOf(4, gx.NonNegative())` for the four wait deviations.
 `build_model(parameters)` creates a reusable model;
 `run_example(parameters, seed=42)` builds and runs it.
 

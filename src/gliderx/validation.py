@@ -63,6 +63,48 @@ class NonNegative(FieldConstraint):
         return 0.0 if number == 0 else number
 
 
+@stdlib_dataclass(frozen=True, slots=True)
+class Probability(FieldConstraint):
+    """Constraint requiring a finite probability in the closed interval ``[0, 1]``."""
+
+    def validate(self, name: str, value: object) -> float:
+        number = finite_number(value, name=name)
+        if not 0.0 <= number <= 1.0:
+            raise AuthoringError(f"{name} must be between 0 and 1, got {value!r}.")
+        return number
+
+
+@stdlib_dataclass(frozen=True, slots=True)
+class TupleOf(FieldConstraint):
+    """Constraint requiring a fixed-length tuple validated item by item.
+
+    Every element is validated and normalized by ``item``; item errors use the
+    indexed field name (for example ``mean_wait[2]``).
+    """
+
+    length: int
+    item: FieldConstraint
+
+    def __post_init__(self) -> None:
+        raw_length = cast("object", self.length)
+        if isinstance(raw_length, bool) or not isinstance(raw_length, int) or raw_length <= 0:
+            raise AuthoringError(f"TupleOf length must be a positive integer, got {self.length!r}.")
+        raw_item = cast("object", self.item)
+        if not isinstance(raw_item, FieldConstraint):
+            raise AuthoringError(f"TupleOf item must be a FieldConstraint, got {self.item!r}.")
+
+    def validate(self, name: str, value: object) -> tuple[object, ...]:
+        if not isinstance(value, tuple):
+            raise AuthoringError(f"{name} must be a tuple of {self.length} numbers, got {value!r}.")
+        raw_values = cast("tuple[object, ...]", value)
+        if len(raw_values) != self.length:
+            raise AuthoringError(f"{name} must be a tuple of {self.length} numbers, got {value!r}.")
+        return tuple(
+            self.item.validate(f"{name}[{index}]", item)
+            for index, item in enumerate(raw_values, start=1)
+        )
+
+
 _ExistingPostInit = Callable[[object], None]
 
 
@@ -143,4 +185,4 @@ def parameters[T](
     return decorate(cls)
 
 
-__all__ = ["FieldConstraint", "NonNegative", "Positive", "parameters"]
+__all__ = ["FieldConstraint", "NonNegative", "Positive", "Probability", "TupleOf", "parameters"]

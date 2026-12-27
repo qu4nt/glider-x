@@ -581,7 +581,7 @@ result = model.run(
   and run overrides are normalized and validated; overrides are checked before
   any callback runs. Unknown input names are rejected.
 - `constraint` accepts a `FieldConstraint` such as `gx.Positive()`,
-  `gx.NonNegative()`, or a custom subclass; constraints apply to defaults and
+  `gx.NonNegative()`, `gx.Probability()`, or a custom subclass; constraints apply to defaults and
   overrides after type coercion.
 - `model.inputs`, `model.input(name)`, `model.get_input(name)`, and
   `model.resolve_inputs(overrides)` inspect/resolve definitions. Resolved values
@@ -610,8 +610,11 @@ class Scenario:
 ```
 
 `gx.Positive()` requires a finite number strictly greater than zero;
-`gx.NonNegative()` requires a finite non-negative number. Booleans, NaN, and
-infinities are rejected with `AuthoringError`; valid ints are normalised to
+`gx.NonNegative()` requires a finite non-negative number; `gx.Probability()`
+requires a finite number in `[0, 1]`. `gx.TupleOf(length, constraint)`
+declaratively validates and normalizes fixed-length tuples item by item, such as
+`Annotated[tuple[float, float], gx.TupleOf(2, gx.Positive())]`. Booleans, NaN,
+and infinities are rejected with `AuthoringError`; valid ints are normalised to
 floats. Use `@gx.parameters(frozen=False, slots=False)` to opt out of either
 dataclass default. `gliderx.utils.finite_number` is the shared finite-number
 validator used by constraints and available for custom validation.

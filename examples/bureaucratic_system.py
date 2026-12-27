@@ -57,64 +57,23 @@ class Person(gx.Message):
     rejected: bool = False
 
 
-def _validated_waits(
-    values: object,
-    *,
-    label: str,
-    strictly_positive: bool,
-) -> tuple[float, float, float, float]:
-    if not isinstance(values, tuple):
-        raise gx.AuthoringError(
-            f"{label} must be a tuple of {PERSON_TYPES} numbers, got {values!r}."
-        )
-    raw_values = cast("tuple[object, ...]", values)
-    if len(raw_values) != PERSON_TYPES:
-        raise gx.AuthoringError(
-            f"{label} must be a tuple of {PERSON_TYPES} numbers, got {values!r}."
-        )
-    validated: list[float] = []
-    for index, value in enumerate(raw_values, start=1):
-        number = gx.finite_number(value, name=f"{label}[{index}]")
-        if strictly_positive and number <= 0.0:
-            raise gx.AuthoringError(f"{label}[{index}] must be positive, got {value!r}.")
-        if not strictly_positive and number < 0.0:
-            raise gx.AuthoringError(f"{label}[{index}] must be non-negative, got {value!r}.")
-        validated.append(number)
-    return (validated[0], validated[1], validated[2], validated[3])
-
-
 @gx.parameters
 class BureaucraticParameters:
     """Scenario parameters corresponding to the legacy INIT/global arrays."""
 
     interarrival: Annotated[float, gx.Positive()] = ARRIVAL_INTERVAL
-    rejection_probability: Annotated[float, gx.NonNegative()] = REJECTION_PROBABILITY
+    rejection_probability: Annotated[float, gx.Probability()] = REJECTION_PROBABILITY
     horizon: Annotated[float, gx.Positive()] = SIMULATION_HORIZON
     gate_first_opening: Annotated[float, gx.Positive()] = GATE_FIRST_OPENING
     gate_toggle_interval: Annotated[float, gx.Positive()] = GATE_TOGGLE_INTERVAL
-    mean_wait: tuple[float, float, float, float] = MEAN_WAIT
-    std_dev_wait: tuple[float, float, float, float] = STD_DEV_WAIT
-
-    def __post_init__(self) -> None:
-        if self.rejection_probability > 1.0:
-            raise gx.AuthoringError(
-                "rejection_probability must be between 0 and 1, "
-                f"got {self.rejection_probability!r}."
-            )
-        object.__setattr__(
-            self,
-            "mean_wait",
-            _validated_waits(self.mean_wait, label="mean_wait", strictly_positive=True),
-        )
-        object.__setattr__(
-            self,
-            "std_dev_wait",
-            _validated_waits(
-                self.std_dev_wait,
-                label="std_dev_wait",
-                strictly_positive=False,
-            ),
-        )
+    mean_wait: Annotated[
+        tuple[float, float, float, float],
+        gx.TupleOf(PERSON_TYPES, gx.Positive()),
+    ] = MEAN_WAIT
+    std_dev_wait: Annotated[
+        tuple[float, float, float, float],
+        gx.TupleOf(PERSON_TYPES, gx.NonNegative()),
+    ] = STD_DEV_WAIT
 
 
 def build_model(parameters: BureaucraticParameters | None = None) -> gx.Model:
