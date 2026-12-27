@@ -95,8 +95,11 @@ from gliderx.kernel.results import (
     Metric,
     MetricValue,
     ResultBuilder,
+    ResultTable,
     SimulationResult,
+    TableRecorder,
     Trajectory,
+    TrajectoryRecorder,
 )
 from gliderx.kernel.runtime import (
     ConnectionMap,
@@ -220,6 +223,7 @@ __all__ = [
     "ResourceSummary",
     "ResultBuilder",
     "ResultError",
+    "ResultTable",
     "RoutingError",
     "RoutingPosition",
     "RunningMoments",
@@ -231,11 +235,13 @@ __all__ = [
     "SimulationResult",
     "StatisticsError",
     "StreamKeyError",
+    "TableRecorder",
     "TimeWeightedStats",
     "TimeWeightedSummary",
     "TraceCallback",
     "TraceKind",
     "TraceRecord",
     "Trajectory",
+    "TrajectoryRecorder",
     "UnknownMessageTypeError",
 ]

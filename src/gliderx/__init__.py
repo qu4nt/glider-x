@@ -26,9 +26,30 @@ from gliderx.distributions import Distribution, flatten_frequency_table
 from gliderx.enums import Enum
 from gliderx.errors import AuthoringError
 from gliderx.kernel.errors import CurveDomainError, CurveError, CurveModeError
-from gliderx.kernel.results import Metric, MetricValue, SimulationResult, Trajectory
+from gliderx.kernel.results import (
+    Metric,
+    MetricValue,
+    ResultTable,
+    SimulationResult,
+    TableRecorder,
+    Trajectory,
+    TrajectoryRecorder,
+)
 from gliderx.kernel.tabulation import FrequencyTable
 from gliderx.messages import Message
+from gliderx.reporting import (
+    export_result_json,
+    export_result_tables_csv,
+    export_result_trajectories_csv,
+    export_table_csv,
+    export_trajectory_csv,
+    load_result_json,
+    load_table_csv,
+    load_trajectory_csv,
+    render_report,
+    write_report_text,
+)
+from gliderx.scenario import ScenarioInput
 from gliderx.spec.model import CurveMode
 from gliderx.utils import finite_number
 from gliderx.validation import NonNegative, Positive, parameters
@@ -61,13 +82,27 @@ __all__ = [
     "NonNegative",
     "Positive",
     "Resource",
+    "ResultTable",
+    "ScenarioInput",
     "SimulationResult",
     "SimulationSession",
+    "TableRecorder",
     "Trajectory",
+    "TrajectoryRecorder",
     "__version__",
+    "export_result_json",
+    "export_result_tables_csv",
+    "export_result_trajectories_csv",
+    "export_table_csv",
+    "export_trajectory_csv",
     "finite_number",
     "flatten_frequency_table",
+    "load_result_json",
+    "load_table_csv",
+    "load_trajectory_csv",
     "parameters",
+    "render_report",
+    "write_report_text",
 ]
 
 

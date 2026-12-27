@@ -46,6 +46,18 @@ This reference is generated from the Python source with `mkdocstrings`.
 
 ::: gliderx.kernel.random
 
+### Results and recorders
+
+::: gliderx.kernel.results
+
 ### Frequency tables
 
 ::: gliderx.kernel.tabulation
+
+## Reporting and exports
+
+::: gliderx.reporting
+
+## Scenario inputs
+
+::: gliderx.scenario

@@ -21,6 +21,17 @@ of values, or a frequency distribution whose pairs carry probability weights.
 underflow, ordered bounded intervals, and overflow classes (legacy
 `TABLES`/`TAB`).
 
+**Recorder.** A named run-local collector for numeric trajectory samples
+(`TrajectoryRecorder`) or structured rows (`TableRecorder`), copied fresh from
+model definitions for every simulation run.
+
+**Result table.** An immutable named table of ordered columns and scalar rows
+(`ResultTable`) included in a simulation result and exportable as CSV/JSON.
+
+**Scenario input.** A validated named model input definition with type,
+default, optional constraint, and description (`ScenarioInput`), replacing
+interactive `INTI` prompts.
+
 **Event.** A scheduled activation at a simulation time, stored in the
 future-event list.
 

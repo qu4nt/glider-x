@@ -17,6 +17,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, cast
 
 from gliderx.kernel.errors import StatisticsError
+from gliderx.kernel.results import ResultTable
 
 if TYPE_CHECKING:
     from gliderx.kernel.results import ResultBuilder
@@ -318,6 +319,27 @@ class FrequencyTable:
     def to_dict(self) -> dict[str, object]:
         """Export bins, edges, counts, and relative frequencies as JSON-compatible data."""
         return self.summary().to_dict()
+
+    def to_result_table(self) -> ResultTable:
+        """Return a structured result table with one row per class."""
+        summary = self.summary()
+        rows = tuple(
+            (
+                item.kind.value,
+                item.index,
+                item.low,
+                item.high,
+                item.count,
+                item.relative_frequency,
+            )
+            for item in summary.bins
+        )
+        return ResultTable(
+            name=self._name,
+            columns=("kind", "index", "low", "high", "count", "relative_frequency"),
+            rows=rows,
+            description=f"Frequency table {self._name!r}",
+        )
 
     def record_metrics(
         self,

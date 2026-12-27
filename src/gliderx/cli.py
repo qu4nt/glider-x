@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import importlib
 import importlib.util
-import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -16,6 +15,7 @@ from gliderx import __version__
 from gliderx.authoring import Model
 from gliderx.errors import AuthoringError
 from gliderx.kernel.errors import KernelError
+from gliderx.reporting import export_result_tables_csv, export_result_trajectories_csv
 
 DESCRIPTION = "GLIDER-X: hybrid discrete-continuous simulation in Python."
 DEFAULT_MODEL_ATTRIBUTE = "model"
@@ -59,6 +59,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--json",
         action="store_true",
         help="emit the result as JSON instead of a text report",
+    )
+    run_parser.add_argument(
+        "--input",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="override a scenario input value (repeatable)",
+    )
+    run_parser.add_argument(
+        "--output",
+        default=None,
+        metavar="PATH",
+        help="also write the text/JSON result output to PATH",
+    )
+    run_parser.add_argument(
+        "--export-csv",
+        default=None,
+        metavar="DIR",
+        help="export result tables and trajectories as CSV under DIR/tables and DIR/trajectories",
     )
     return parser
 
@@ -140,17 +159,43 @@ def _run_validate(target: str) -> int:
     return 0
 
 
+def _parse_input_overrides(model: Model, raw_inputs: Sequence[str]) -> dict[str, object]:
+    overrides: dict[str, object] = {}
+    for item in raw_inputs:
+        if "=" not in item:
+            raise AuthoringError(f"Input override must have the form NAME=VALUE, got {item!r}.")
+        name, text = item.split("=", 1)
+        name = name.strip()
+        if not name:
+            raise AuthoringError(f"Input override is missing a name in {item!r}.")
+        if name in overrides:
+            raise AuthoringError(f"Scenario input {name!r} was overridden more than once.")
+        definition = model.get_input(name)
+        if definition is None:
+            raise AuthoringError(f"Model {model.name!r} has no scenario input named {name!r}.")
+        overrides[name] = definition.parse_text(text)
+    return overrides
+
+
 def _run_model(args: argparse.Namespace) -> int:
     model = load_model(args.target)
+    overrides = _parse_input_overrides(model, args.input)
     result = model.run(
         seed=args.seed,
         until=args.until,
         cleanup=args.cleanup,
+        inputs=overrides or None,
     )
-    if args.json:
-        print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
-    else:
-        print(result.format_text(title=model.name))
+    output_text = result.to_json(indent=2) if args.json else result.format_text(title=model.name)
+    if args.output is not None:
+        output_path = Path(args.output)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(output_text + "\n", encoding="utf-8")
+    if args.export_csv is not None:
+        directory = Path(args.export_csv)
+        export_result_tables_csv(result, directory / "tables")
+        export_result_trajectories_csv(result, directory / "trajectories")
+    print(output_text)
     return 0
 
 

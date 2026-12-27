@@ -164,7 +164,8 @@ Reset semantics are explicit and preserve simulation state:
 
 Clearing statistics never changes messages, list contents, active or held
 resource allocations, scheduled events, random stream states, model variables, or
-user-created `ResultBuilder` metrics/trajectories. Resets must use a time not
+user-created result data: `ResultBuilder` metrics/trajectories, named trajectory
+recorders, and table recorders are not touched. Resets must use a time not
 earlier than the tracker's last observation (`InvalidTimeError`); summaries at a
 reset instant before positive elapsed time still raise `StatisticsError` as
 usual. A node's `ctx.clear_statistics()` is equivalent to the legacy global
@@ -278,7 +279,22 @@ single event, observers are called in registration order.
 Direct `MessageList.add_listener()` callbacks remain available for low-level use;
 the runtime hub listens to those events and forwards them to observers.
 
-## Result containers and snapshots
+## Recorders, result tables, and snapshots
+
+`TrajectoryRecorder(name, unit=None, description="")` and
+`TableRecorder(name, columns, description="")` are mutable run-local data
+collectors. `sample(value, at_time)` enforces finite values and non-decreasing
+times; `TableRecorder.record(values)` validates rows as exact-column mappings or
+ordered sequences of scalar metric values. `fresh()` produces an empty copy with
+the same metadata/schema, which is how authoring sessions isolate every run from
+model definitions. `to_trajectory()` returns an immutable `Trajectory` or `None`
+when empty; `to_result_table()` returns an immutable `ResultTable`.
+
+`ResultTable(name, columns, rows, description="")` stores ordered columns and
+scalar cells. It provides `to_records()`, `to_dict()`, `to_csv()` /
+`ResultTable.from_csv(...)`, and an aligned `format_text()` block. Frequency
+tables convert to the same representation through `FrequencyTable.to_result_table()`,
+with columns `kind`, `index`, `low`, `high`, `count`, and `relative_frequency`.
 
 `ResultBuilder` collects named values during or after a run:
 
@@ -286,26 +302,40 @@ the runtime hub listens to those events and forwards them to observers.
   metric (`float`, `int`, `bool`, `str`, or `None`; floats must be finite);
 - `set_metrics(mapping)` sets several metrics;
 - `observe(name, value, at_time, unit=None, description="")` appends a point to
-  a numeric trajectory; times must be non-decreasing and values finite;
+  an ad-hoc numeric trajectory; times must be non-decreasing and values finite;
+- `set_trajectory(trajectory)` adds a prebuilt `Trajectory` (duplicate names are
+  rejected);
+- `set_table(table)` adds a `ResultTable` (duplicate names are rejected);
 - `snapshot()` returns an immutable, sorted `SimulationResult`.
 
 A snapshot contains immutable `Metric` objects, immutable `Trajectory` objects
-(times and values as tuples), and metadata pairs. Later builder changes do not
-affect earlier snapshots. `SimulationResult.metric_values()` returns a plain
-`name -> value` mapping, `value(name)` returns one value or raises `KeyError`,
-`trajectory(name)` returns a trajectory or `None`, `to_dict()` produces a
-JSON-compatible structure, and `format_text(title=...)` renders a deterministic
-plain-text report without performing I/O.
+(times and values as tuples), immutable `ResultTable` objects, and metadata
+pairs. Later builder changes do not affect earlier snapshots.
+`SimulationResult.metric_values()` returns a plain `name -> value` mapping,
+`value(name)` returns one metric value or raises `KeyError`, `trajectory(name)`
+and `table(name)` return matching objects or `None`, `to_dict()` produces a
+JSON-compatible structure including `tables`, `to_json()` / `from_json()` and
+`from_dict()` round-trip complete results without I/O, and `format_text(...)`
+renders deterministic text sections (Metrics, Tables, Trajectories, Metadata).
 
 ```python
-from gliderx.kernel import ResultBuilder
+from gliderx.kernel import ResultBuilder, ResultTable
 
 result = ResultBuilder(metadata={"seed": 7})
 result.set_metric("exit.sink.count", 3, unit="messages")
 result.observe("queue.EL_clerk.length", 2.0, 1.5)
+result.set_table(ResultTable("summary", ("name", "value"), (("exits", 3),)))
 snapshot = result.snapshot()
 print(snapshot.format_text(title="Clinic"))
 ```
+
+`gliderx.reporting` owns file I/O for reports and exports: `render_report`,
+`write_report_text`, `export_result_json` / `load_result_json`,
+`export_table_csv` / `load_table_csv`, `export_trajectory_csv` /
+`load_trajectory_csv`, and directory-batch CSV helpers. Kernel result methods
+only produce/consume strings and data structures and never call `print` or open
+files. See [Recorders, reports, and exports](recorders-reports-exports.md) for
+legacy patterns and CSV/JSON details.
 
 ## Differences from legacy GLIDER
 
@@ -327,3 +357,7 @@ print(snapshot.format_text(title="Clinic"))
 - Legacy `TABLES`/`TAB` map to `FrequencyTable` and `ctx.tabulate`; bins are
   exported as structured `FrequencyTableSummary`/`FrequencyBin` data and
   JSON-compatible dictionaries rather than formatted histograms.
+- Legacy `GRAPH`, `FILE`, `OUTG`, `REPORT`, and `INTI` map to named trajectory/
+  table recorders, immutable structured result tables, deterministic text/JSON/
+  CSV exports, and validated scenario inputs; interactive formatting and console
+  writes inside model logic are intentionally absent.

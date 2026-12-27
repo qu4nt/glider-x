@@ -189,3 +189,109 @@ def test_cli_can_import_model_by_module_name(
     assert main(["run", "importable_cli_model:alternate", "--until", "3", "--json"]) == 0
     data: dict[str, Any] = json.loads(capsys.readouterr().out)
     assert data["metadata"]["model"] == "alternate"
+
+
+RECORDER_MODEL = """\
+from __future__ import annotations
+import gliderx as gx
+from gliderx import Message
+
+class Item(Message):
+    service: float = 1.0
+
+model = gx.Model("cli_recorders")
+model.add_input("service", 2.0, constraint=gx.Positive(), description="Mean service")
+model.add_trajectory("service_samples", unit="time")
+model.add_table_recorder("completions", ["time", "service"])
+model.add_table(gx.FrequencyTable("hist", start=0.0, width=1.0, intervals=3))
+
+def emit(ctx):
+    ctx.send(ctx.create(Item, service=ctx.input("service")))
+
+def serve(ctx, item):
+    del ctx
+    return item.service
+
+def on_exit(ctx, item):
+    ctx.record_row("completions", time=ctx.now, service=item.service)
+    ctx.sample("service_samples", item.service, at_time=ctx.now)
+    ctx.tabulate(ctx.now, "hist")
+
+source = model.add(gx.Input("arrivals", on_activate=emit))
+clerk = model.add(gx.Resource("teller", service_time=serve))
+sink = model.add(gx.Exit("sink", on_receive=on_exit))
+model.connect(source, clerk).connect(clerk, sink).connect(sink)
+model.activate(source, at=0.0)
+"""
+
+
+def test_run_scenario_inputs_report_output_and_csv_exports(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _write(tmp_path, "recorders.py", RECORDER_MODEL)
+    output_path = tmp_path / "out" / "result.json"
+    csv_dir = tmp_path / "exports"
+
+    assert (
+        main(
+            [
+                "run",
+                str(path),
+                "--seed",
+                "1",
+                "--until",
+                "5",
+                "--json",
+                "--input",
+                "service=1.5",
+                "--output",
+                str(output_path),
+                "--export-csv",
+                str(csv_dir),
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["metadata"]["input.service"] == 1.5
+    assert data["metrics"]["exit.sink.sojourn.mean"]["value"] == 1.5
+    assert data["metrics"]["table.hist.total"]["value"] == 1
+    assert data["tables"]["completions"]["rows"] == [[1.5, 1.5]]
+    assert data["tables"]["hist"]["name"] == "hist"
+    assert json.loads(output_path.read_text(encoding="utf-8")) == data
+
+    completions_csv = csv_dir / "tables" / "completions.csv"
+    hist_csv = csv_dir / "tables" / "hist.csv"
+    trajectory_csv = csv_dir / "trajectories" / "service_samples.csv"
+    assert completions_csv.read_text(encoding="utf-8") == "time,service\n1.5,1.5\n"
+    assert hist_csv.read_text(encoding="utf-8").startswith(
+        "kind,index,low,high,count,relative_frequency\n"
+    )
+    assert trajectory_csv.read_text(encoding="utf-8") == "time,value\n1.5,1.5\n"
+
+    assert main(["run", str(path), "--seed", "1", "--until", "5", "--json"]) == 0
+    default_data = json.loads(capsys.readouterr().out)
+    assert default_data["metadata"]["input.service"] == 2.0
+    assert default_data["metrics"]["exit.sink.sojourn.mean"]["value"] == 2.0
+
+    text_path = tmp_path / "out" / "result.txt"
+    assert main(["run", str(path), "--seed", "1", "--until", "5", "--output", str(text_path)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.startswith("cli_recorders\n\nMetrics:\n")
+    assert "Tables:" in captured.out
+    assert text_path.read_text(encoding="utf-8").startswith("cli_recorders\n\nMetrics:\n")
+
+
+def test_cli_input_override_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = _write(tmp_path, "recorders.py", RECORDER_MODEL)
+    cases = (
+        (["--input", "missing_equals"], "NAME=VALUE"),
+        (["--input", "ghost=1"], "has no scenario input named 'ghost'"),
+        (["--input", "service=0"], "must be positive"),
+        (["--input", "service=not-a-number"], "expects a real number"),
+        (["--input", "service=1", "--input", "service=2"], "more than once"),
+    )
+    for extra, message in cases:
+        assert main(["run", str(path), "--until", "5", *extra]) == 1
+        assert message in capsys.readouterr().err
