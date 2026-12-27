@@ -282,7 +282,9 @@ def test_trajectory_direct_validation_and_report_with_no_data() -> None:
 
     empty = ResultBuilder().snapshot()
     report = empty.format_text()
-    assert report == "Simulation result\n\nMetrics:\n  (none)\n\nTrajectories:\n  (none)"
+    assert report == (
+        "Simulation result\n\nMetrics:\n  (none)\n\nTables:\n  (none)\n\nTrajectories:\n  (none)"
+    )
 
 
 def test_end_to_end_stats_metrics_are_inspectable_with_stable_names() -> None:

@@ -75,6 +75,14 @@ connections.
 - `model.add_table(table)` or `model.add_table(name, table)` attaches a
   `FrequencyTable` definition (legacy `TABLES`); every run gets a fresh
   zero-count copy. See [List statistics, tabulation, and reset](#list-statistics-tabulation-and-reset).
+- `model.add_input(name, default, constraint=..., description=...)` or
+  `model.add_input(gx.ScenarioInput(...))` declares a validated scenario input
+  (legacy `INTI`); see [Scenario inputs](#scenario-inputs).
+- `model.add_trajectory(name, unit=None, description="")` and
+  `model.add_table_recorder(name, columns, description="")` declare named
+  trajectory and tabular recorders; `model.add_recorder(recorder)` attaches a
+  prebuilt recorder definition. See
+  [Recorders, reports, and exports](#recorders-reports-and-exports).
 - `model.connect(source, *targets)` sets explicit successors for a source and
   returns the model for chaining. It may be called once per source. An empty
   target list explicitly removes successors. Targets may be node objects or node
@@ -496,6 +504,93 @@ statistics and are left untouched. See
 for exact definitions. `SimulationSession.clear_statistics(...)` and
 `session.frequency_table(name)` provide the same operations outside callbacks.
 
+## Recorders, reports, and exports
+
+Named recorders replace `GRAPH`, `FILE`, and formatted output calls with pure
+data collection; reports and files are produced from the immutable result after
+or outside callbacks. No kernel model logic calls `print` or writes files.
+
+```python
+model.add_trajectory("queue.length", unit="jobs", description="Queue length")
+model.add_table_recorder("completions", ("time", "wait"), description="Exit events")
+
+
+def on_exit(ctx, job):
+    ctx.sample("queue.length", ctx.queue_length(clerk))  # event time
+    ctx.sample("queue.length", 0.0, at_time=ctx.now + 0.5)  # explicit timestamp
+    ctx.record_row("completions", time=ctx.now, wait=job.wait)
+    # Sequence form also works: ctx.record_row("completions", [ctx.now, job.wait])
+```
+
+- Every run gets fresh zero-sample/zero-row recorder copies. Non-empty
+  trajectory recorders appear in `result.trajectories`; declared table recorders
+  and attached `FrequencyTable` bins appear in `result.tables`.
+- `ctx.sample(name_or_recorder, value, at_time=None)`: sample event values at
+  the current simulation time or pass an explicit non-decreasing timestamp.
+  `ctx.trajectory_recorder(name)`, `session.trajectory_recorders`, and
+  `ctx.record_row(name_or_recorder, values=None, **columns)` provide recorder
+  access/row recording. Rows can be mappings, ordered sequences, or keyword
+  arguments matching the declared columns.
+- `ResultTable(name, columns, rows, description="")` is immutable; use
+  `result.table(name)`, `to_records()`, `to_dict()`, `to_csv()`,
+  `format_text()`, or `table.column_index(column)`. `SimulationResult.to_dict()`
+  includes `"tables"` alongside metrics, trajectories, and metadata.
+- Text reports: `result.format_text(title=..., include_metrics=...,
+  include_tables=..., include_trajectories=..., include_metadata=...)` or
+  `gx.render_report(...)`; write with `gx.write_report_text(result, path)`.
+- Exports and round-trips (file helpers live in `gliderx.reporting`, re-exported
+  at top level):
+  - `gx.export_result_json(result, path=None)` / `gx.load_result_json(path)` and
+    `result.to_json()` / `SimulationResult.from_json(text)` for the complete
+    result;
+  - `gx.export_table_csv(table, path=None)` / `gx.load_table_csv(path, ...)`;
+  - `gx.export_trajectory_csv(trajectory, path=None)` /
+    `gx.load_trajectory_csv(path, ...)`;
+  - `gx.export_result_tables_csv(result, directory)` and
+    `gx.export_result_trajectories_csv(result, directory)`.
+- See the [legacy replacement patterns](../architecture/recorders-reports-exports.md#legacy-replacement-patterns)
+  for mapping `GRAPH`, `FILE`, `OUTG`, `REPORT`, and `INTI` to recorders,
+  reports, exports, and scenario inputs.
+
+## Scenario inputs
+
+`gx.ScenarioInput(name, default, value_type=None, constraint=None,
+description="")` replaces legacy `INTI` interactive prompts with validated model
+inputs and defaults. Attach definitions with `model.add_input(...)` (either a
+`ScenarioInput` or `name, default` plus options):
+
+```python
+model.add_input(
+    "mean_interarrival",
+    4.0,
+    constraint=gx.Positive(),
+    description="Mean interarrival time",
+)
+model.add_input("service_label", "standard")
+model.add_input(gx.ScenarioInput("capacity", 1, constraint=gx.Positive()))
+
+result = model.run(
+    seed=42,
+    until=1000.0,
+    inputs={"mean_interarrival": 5.0, "service_label": "priority"},
+)
+```
+
+- Types are `real`, `integer`, `boolean`, and `string` (or Python `float`,
+  `int`, `bool`, `str`). Omit `value_type` to infer it from the default. Defaults
+  and run overrides are normalized and validated; overrides are checked before
+  any callback runs. Unknown input names are rejected.
+- `constraint` accepts a `FieldConstraint` such as `gx.Positive()`,
+  `gx.NonNegative()`, or a custom subclass; constraints apply to defaults and
+  overrides after type coercion.
+- `model.inputs`, `model.input(name)`, `model.get_input(name)`, and
+  `model.resolve_inputs(overrides)` inspect/resolve definitions. Resolved values
+  are recorded in result metadata as `input.<name>`.
+- Callbacks read resolved values with `ctx.input("name")` or `ctx.inputs`
+  (a mapping copy). `ScenarioInput.parse_text(text)` parses CLI/text overrides.
+- CLI: pass repeatable `--input NAME=VALUE` flags to `glider-x run` to override
+  scenario inputs non-interactively.
+
 ## Parameters and validation
 
 `@gx.parameters` turns an annotated class into an immutable, slotted dataclass
@@ -777,6 +872,11 @@ Every authoring callback receives `ModelContext`:
 | `streams` | The run's `RandomStreams` collection. |
 | `stream(purpose="default", antithetic=False)` | Sub-stream keyed `<node>.<purpose>`. |
 | `curve(name)` | Return a named curve attached to the model for evaluation or frequency sampling. |
+| `inputs` / `input(name)` | Read-only copy of all resolved scenario inputs / one resolved input value. |
+| `sample(trajectory, value, at_time=None)` | Append a value to a declared trajectory recorder at now or an explicit timestamp. |
+| `trajectory_recorder(name)` | Return the current run's mutable trajectory recorder. |
+| `record_row(table, values=None, **columns)` | Append a schema-validated row to a declared table recorder. |
+| `table_recorder(name)` | Return the current run's mutable table recorder. |
 | `create(MessageClass, **fields)` / `create(template)` | Create a live typed message at the current time. |
 | `send(message, targets=None, position="last")` | Route a live message using successors or explicit targets; `position="first"` prepends at each destination; returns delivered live views (copies for multiple targets). |
 | `schedule_after(delay, node=None, priority=0, label=None)` | Schedule an activation relative to now; default target is the current node; returns `EventHandle`. |
@@ -814,10 +914,14 @@ arrivals, scans, and departures. Unknown authoring node targets raise
 
 ## Running models and sessions
 
-`model.run(seed=0, until=None, cleanup=True, observers=())` creates a fresh
-session, runs it once, and returns an immutable `SimulationResult`.
+`model.run(seed=0, until=None, cleanup=True, observers=(), inputs=None)`
+creates a fresh session, runs it once, and returns an immutable
+`SimulationResult`.
 
 - `seed`: root random seed in `[0, 2**64 - 1]`.
+- `inputs`: optional mapping of scenario-input overrides validated against the
+  model's `ScenarioInput` definitions before execution; resolved values appear
+  in result metadata.
 - `until`: optional positive, inclusive horizon. If omitted, the run ends when
   no scheduled event remains. Models with self-scheduling inputs should supply a
   horizon.
@@ -834,9 +938,12 @@ runtime, message identities, random streams, frequency tables, and result
 builder, and the same seed produces identical results. A run whose final
 simulation time is zero cannot produce time-weighted metrics and raises
 `AuthoringError`; set `until > 0` or schedule an event after time zero.
-`session.frequency_tables` / `session.frequency_table(name)` expose run tables
-before closing; `session.clear_statistics(...)` resets selected automatic
-statistics at an explicit or current time.
+`session.frequency_tables` / `session.frequency_table(name)` expose run
+frequency tables before closing; `session.trajectory_recorders` /
+`session.table_recorders` expose run recorders, and
+`session.clear_statistics(...)` resets selected automatic statistics at an
+explicit or current time. Results include structured `tables` from recorders and
+frequency tables and `trajectories` from trajectory recorders.
 
 Automatic metrics use stable names:
 
@@ -868,6 +975,7 @@ Autonomous report/stop behavior.
 ```text
 glider-x validate TARGET
 glider-x run TARGET [--seed N] [--until HORIZON] [--cleanup/--no-cleanup] [--json]
+                     [--input NAME=VALUE ...] [--output PATH] [--export-csv DIR]
 ```
 
 `TARGET` may be:
@@ -883,7 +991,10 @@ annotations resolve correctly. `validate` builds and checks the model without
 running callbacks. `run` executes non-interactively and prints a text report or,
 with `--json`, the structured result. Exit codes are `0` for success, `1` for
 loading/validation/run errors (message on stderr), and `2` for command-line usage
-errors.
+errors. `--input NAME=VALUE` overrides a declared scenario input (repeatable);
+`--output PATH` also writes the text or JSON output to a file; `--export-csv DIR`
+writes result tables to `DIR/tables/*.csv` and trajectories to
+`DIR/trajectories/*.csv`.
 
 ## Current scope
 
@@ -896,6 +1007,8 @@ parametric/dynamic resource capacities, empirical curves and frequency tables
 in callbacks and portable specifications, the extended univariate and
 multivariate discrete distributions, custom resource release hooks with held
 capacity accounting, extended list statistics, frequency tables with
-underflow/overflow classes, statistics reset, results, and the basic CLI.
-Continuous nodes, portable JSON/YAML export of Python models, preemption,
-ordering, and partial resource use arrive in later milestones.
+underflow/overflow classes, statistics reset, named trajectory/table recorders,
+structured result tables, text/JSON/CSV reporting and exports, validated
+scenario inputs, results, and the basic CLI. Continuous nodes, portable
+JSON/YAML export of Python models, preemption, ordering, and partial resource
+use arrive in later milestones.

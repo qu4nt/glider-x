@@ -19,9 +19,16 @@ from gliderx.arrays import Array
 from gliderx.curves import Curve
 from gliderx.distributions import Distribution, DistributionSource, coerce_distribution, sample
 from gliderx.errors import AuthoringError
-from gliderx.kernel import FrequencyTable, QueueSummary, RandomStreams, SimulationResult
+from gliderx.kernel import (
+    FrequencyTable,
+    QueueSummary,
+    RandomStreams,
+    SimulationResult,
+    TableRecorder,
+    TrajectoryRecorder,
+)
 from gliderx.kernel.clock import coerce_time
-from gliderx.kernel.errors import InvalidTimeError
+from gliderx.kernel.errors import InvalidTimeError, ResultError
 from gliderx.kernel.messages import ListKind, MessageList, RoutingPosition
 from gliderx.kernel.messages import Message as KernelMessage
 from gliderx.kernel.nodes import (
@@ -66,10 +73,13 @@ from gliderx.messages import (
     live_kernel_message,
     wrap_kernel_message,
 )
-from gliderx.spec.model import MAX_SEED, CurveSpec, MessageSpec
+from gliderx.scenario import ScenarioInput
+from gliderx.spec.model import MAX_SEED, CurveSpec, MessageSpec, SpecScalar, ValueType
+from gliderx.validation import FieldConstraint
 
 _IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _LIST_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$")
+_MISSING = object()
 
 MessageT = TypeVar("MessageT", bound=Message)
 NodeT = TypeVar("NodeT", bound="Node")
@@ -219,6 +229,29 @@ def _is_curve_instance(value: object) -> bool:
 
 def _is_frequency_table_instance(value: object) -> bool:
     return isinstance(value, FrequencyTable)
+
+
+def _is_scenario_input_instance(value: object) -> bool:
+    return isinstance(value, ScenarioInput)
+
+
+def _is_trajectory_recorder(value: object) -> bool:
+    return isinstance(value, TrajectoryRecorder)
+
+
+def _is_table_recorder(value: object) -> bool:
+    return isinstance(value, TableRecorder)
+
+
+def _input_overrides(value: object) -> Mapping[str, object] | None:
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise AuthoringError("Run inputs must be a mapping of scenario input names to values.")
+    mapping = cast("Mapping[object, object]", value)
+    if any(not isinstance(key, str) for key in mapping):
+        raise AuthoringError("Run input names must be strings.")
+    return cast("Mapping[str, object]", mapping)
 
 
 class Node:
@@ -1497,6 +1530,15 @@ class ModelContext:
         """Return a named curve attached to the model being run."""
         return self._session._model.curve(name)  # pyright: ignore[reportPrivateUsage]
 
+    @property
+    def inputs(self) -> dict[str, SpecScalar]:
+        """Resolved scenario-input values for the current run."""
+        return self._session.inputs
+
+    def input(self, name: str) -> SpecScalar:
+        """Return one resolved scenario-input value by name."""
+        return self._session.input(name)
+
     def create(self, message: type[MessageT] | MessageT, /, **fields: object) -> MessageT:
         """Create a live typed message in the current run.
 
@@ -1678,11 +1720,76 @@ class ModelContext:
         unit: str | None = None,
         description: str = "",
     ) -> None:
-        """Append a trajectory observation at ``at_time`` (default: now)."""
+        """Append an ad-hoc trajectory observation at ``at_time`` (default: now)."""
         time = self.now if at_time is None else at_time
         self._session._builder.observe(  # pyright: ignore[reportPrivateUsage]
             name, value, time, unit=unit, description=description
         )
+
+    def sample(
+        self,
+        trajectory: str | TrajectoryRecorder,
+        value: float,
+        *,
+        at_time: float | None = None,
+    ) -> None:
+        """Sample a value into a declared trajectory recorder.
+
+        With ``at_time=None`` the sample is timestamped at the current event
+        time; an explicit simulation time can be supplied to record a sample for
+        that time. Times must be non-decreasing per recorder.
+        """
+        if isinstance(trajectory, str):
+            name = trajectory
+        elif _is_trajectory_recorder(trajectory):
+            name = trajectory.name
+        else:
+            raise AuthoringError(
+                "ctx.sample() trajectory must be a recorder name or TrajectoryRecorder."
+            )
+        recorder = self._session.trajectory_recorder(name)
+        recorder.sample(value, self.now if at_time is None else at_time)
+
+    def trajectory_recorder(self, name: str) -> TrajectoryRecorder:
+        """Return the current run's mutable trajectory recorder by name."""
+        return self._session.trajectory_recorder(name)
+
+    def record_row(
+        self,
+        table: str | TableRecorder,
+        values: Mapping[str, object] | Sequence[object] | None = None,
+        /,
+        **columns: object,
+    ) -> None:
+        """Append one row to a declared table recorder.
+
+        Pass a mapping or ordered sequence as ``values``, or keyword arguments
+        named after the table columns (but not both).
+        """
+        if isinstance(table, str):
+            name = table
+        elif _is_table_recorder(table):
+            name = table.name
+        else:
+            raise AuthoringError("ctx.record_row() table must be a recorder name or TableRecorder.")
+        if values is None:
+            if not columns:
+                raise AuthoringError(
+                    "ctx.record_row() requires a values mapping/sequence or keyword columns."
+                )
+            row: object = columns
+        else:
+            if columns:
+                raise AuthoringError(
+                    "ctx.record_row() accepts values mapping/sequence or keyword columns, not both."
+                )
+            row = values
+        recorder = self._session.table_recorder(name)
+        recorder.record(cast("Mapping[str, object] | Sequence[object]", row))
+
+    def table_recorder(self, name: str) -> TableRecorder:
+        """Return the current run's mutable table recorder by name."""
+        return self._session.table_recorder(name)
 
     def queue_length(self, node: Node | str) -> int:
         """Return the number of messages waiting in a node's entry list(s).
@@ -2116,10 +2223,13 @@ class Model:
         "_description",
         "_groups",
         "_initial_activations",
+        "_inputs",
         "_name",
         "_nodes_by_name",
         "_nodes_order",
+        "_table_recorders",
         "_tables",
+        "_trajectory_recorders",
     )
 
     def __init__(self, name: str, *, description: str = "") -> None:
@@ -2132,6 +2242,9 @@ class Model:
         self._initial_activations: list[_InitialActivation] = []
         self._curves: dict[str, Curve] = {}
         self._tables: dict[str, FrequencyTable] = {}
+        self._inputs: dict[str, ScenarioInput] = {}
+        self._trajectory_recorders: dict[str, TrajectoryRecorder] = {}
+        self._table_recorders: dict[str, TableRecorder] = {}
 
     @property
     def name(self) -> str:
@@ -2295,12 +2408,226 @@ class Model:
                 f"Frequency table is already named {candidate.name!r} and cannot be attached "
                 f"as {resolved_name!r}."
             )
-        if resolved_name in self._tables:
+        if (
+            resolved_name in self._tables
+            or resolved_name in self._trajectory_recorders
+            or resolved_name in self._table_recorders
+        ):
             raise AuthoringError(
-                f"Frequency table name {resolved_name!r} is already used in model {self._name!r}."
+                f"Table or recorder name {resolved_name!r} is already used in model {self._name!r}."
             )
         self._tables[resolved_name] = candidate
         return candidate
+
+    @property
+    def inputs(self) -> dict[str, ScenarioInput]:
+        """Scenario-input definitions attached to this model, in declaration order."""
+        return dict(self._inputs)
+
+    def get_input(self, name: str) -> ScenarioInput | None:
+        """Return an attached scenario-input definition by name, or ``None``."""
+        return self._inputs.get(name)
+
+    def input(self, name: str) -> ScenarioInput:
+        """Return an attached scenario-input definition, raising when absent."""
+        definition = self._inputs.get(name)
+        if definition is None:
+            raise AuthoringError(f"Model {self._name!r} has no scenario input named {name!r}.")
+        return definition
+
+    @overload
+    def add_input(self, input: ScenarioInput, /) -> ScenarioInput: ...
+
+    @overload
+    def add_input(
+        self,
+        name: str,
+        default: object,
+        /,
+        *,
+        value_type: ValueType
+        | str
+        | type[float]
+        | type[int]
+        | type[bool]
+        | type[str]
+        | None = None,
+        constraint: FieldConstraint | None = None,
+        description: str = "",
+    ) -> ScenarioInput: ...
+
+    def add_input(
+        self,
+        input_or_name: ScenarioInput | str,
+        default: object = _MISSING,
+        /,
+        *,
+        value_type: ValueType
+        | str
+        | type[float]
+        | type[int]
+        | type[bool]
+        | type[str]
+        | None = None,
+        constraint: FieldConstraint | None = None,
+        description: str = "",
+    ) -> ScenarioInput:
+        """Attach and return a validated scenario-input definition (legacy ``INTI``)."""
+        if isinstance(input_or_name, str):
+            if default is _MISSING:
+                raise AuthoringError(
+                    "model.add_input(name, default, ...) requires a default value."
+                )
+            candidate = ScenarioInput(
+                input_or_name,
+                default,
+                value_type=value_type,
+                constraint=constraint,
+                description=description,
+            )
+        else:
+            if (
+                default is not _MISSING
+                or value_type is not None
+                or constraint is not None
+                or description
+            ):
+                raise AuthoringError(
+                    "model.add_input() accepts either a ScenarioInput or name/default options."
+                )
+            if not _is_scenario_input_instance(input_or_name):
+                raise AuthoringError(
+                    "model.add_input() requires a ScenarioInput or name/default value."
+                )
+            candidate = input_or_name
+        if candidate.name in self._inputs:
+            raise AuthoringError(
+                f"Scenario input name {candidate.name!r} is already used in model {self._name!r}."
+            )
+        self._inputs[candidate.name] = candidate
+        return candidate
+
+    def resolve_inputs(
+        self, overrides: Mapping[str, object] | None = None
+    ) -> dict[str, SpecScalar]:
+        """Resolve defaults plus validated scenario overrides before a run."""
+        raw_overrides = _input_overrides(overrides)
+        if raw_overrides is not None:
+            unknown = sorted(set(raw_overrides) - set(self._inputs))
+            if unknown:
+                names = ", ".join(repr(name) for name in unknown)
+                raise AuthoringError(
+                    f"Unknown scenario input(s) for model {self._name!r}: {names}."
+                )
+        resolved: dict[str, SpecScalar] = {}
+        for name, definition in self._inputs.items():
+            value: object
+            if raw_overrides is not None and name in raw_overrides:
+                value = raw_overrides[name]
+            else:
+                value = definition.default
+            resolved[name] = definition.validate(value)
+        return resolved
+
+    @property
+    def trajectory_recorders(self) -> dict[str, TrajectoryRecorder]:
+        """Named trajectory recorder definitions attached to this model."""
+        return dict(self._trajectory_recorders)
+
+    @property
+    def table_recorders(self) -> dict[str, TableRecorder]:
+        """Named table recorder definitions attached to this model."""
+        return dict(self._table_recorders)
+
+    def get_trajectory_recorder(self, name: str) -> TrajectoryRecorder | None:
+        """Return an attached trajectory recorder definition, or ``None``."""
+        return self._trajectory_recorders.get(name)
+
+    def trajectory_recorder(self, name: str) -> TrajectoryRecorder:
+        """Return an attached trajectory recorder definition, raising when absent."""
+        recorder = self._trajectory_recorders.get(name)
+        if recorder is None:
+            raise AuthoringError(f"Model {self._name!r} has no trajectory recorder named {name!r}.")
+        return recorder
+
+    def get_table_recorder(self, name: str) -> TableRecorder | None:
+        """Return an attached table recorder definition, or ``None``."""
+        return self._table_recorders.get(name)
+
+    def table_recorder(self, name: str) -> TableRecorder:
+        """Return an attached table recorder definition, raising when absent."""
+        recorder = self._table_recorders.get(name)
+        if recorder is None:
+            raise AuthoringError(f"Model {self._name!r} has no table recorder named {name!r}.")
+        return recorder
+
+    @overload
+    def add_recorder(self, recorder: TrajectoryRecorder, /) -> TrajectoryRecorder: ...
+
+    @overload
+    def add_recorder(self, recorder: TableRecorder, /) -> TableRecorder: ...
+
+    def add_recorder(
+        self, recorder: TrajectoryRecorder | TableRecorder, /
+    ) -> TrajectoryRecorder | TableRecorder:
+        """Attach a named trajectory or table recorder definition to this model."""
+        if _is_trajectory_recorder(recorder):
+            trajectory_recorder = cast("TrajectoryRecorder", recorder)
+            name = trajectory_recorder.name
+            if (
+                name in self._trajectory_recorders
+                or name in self._table_recorders
+                or name in self._tables
+            ):
+                raise AuthoringError(
+                    f"Table or recorder name {name!r} is already used in model {self._name!r}."
+                )
+            self._trajectory_recorders[name] = trajectory_recorder
+            return trajectory_recorder
+        if _is_table_recorder(recorder):
+            table_recorder = cast("TableRecorder", recorder)
+            name = table_recorder.name
+            if (
+                name in self._trajectory_recorders
+                or name in self._table_recorders
+                or name in self._tables
+            ):
+                raise AuthoringError(
+                    f"Table or recorder name {name!r} is already used in model {self._name!r}."
+                )
+            self._table_recorders[name] = table_recorder
+            return table_recorder
+        raise AuthoringError(
+            "model.add_recorder() requires a TrajectoryRecorder or TableRecorder instance."
+        )
+
+    def add_trajectory(
+        self,
+        name: str,
+        *,
+        unit: str | None = None,
+        description: str = "",
+    ) -> TrajectoryRecorder:
+        """Create and attach a named numeric trajectory recorder definition."""
+        try:
+            recorder = TrajectoryRecorder(name, unit=unit, description=description)
+        except ResultError as exc:
+            raise AuthoringError(str(exc)) from exc
+        return self.add_recorder(recorder)
+
+    def add_table_recorder(
+        self,
+        name: str,
+        columns: Sequence[str],
+        *,
+        description: str = "",
+    ) -> TableRecorder:
+        """Create and attach a named tabular row recorder definition."""
+        try:
+            recorder = TableRecorder(name, columns, description=description)
+        except ResultError as exc:
+            raise AuthoringError(str(exc)) from exc
+        return self.add_recorder(recorder)
 
     @overload
     def add(self, node: NodeCollection[NodeT], /) -> NodeCollection[NodeT]: ...
@@ -2598,9 +2925,17 @@ class Model:
         until: float | None = None,
         cleanup: bool = True,
         observers: Iterable[Observer] = (),
+        inputs: Mapping[str, object] | None = None,
     ) -> SimulationSession:
         """Create a single-use simulation session with the given run settings."""
-        return SimulationSession(self, seed=seed, until=until, cleanup=cleanup, observers=observers)
+        return SimulationSession(
+            self,
+            seed=seed,
+            until=until,
+            cleanup=cleanup,
+            observers=observers,
+            inputs=inputs,
+        )
 
     def run(
         self,
@@ -2609,6 +2944,7 @@ class Model:
         until: float | None = None,
         cleanup: bool = True,
         observers: Iterable[Observer] = (),
+        inputs: Mapping[str, object] | None = None,
     ) -> SimulationResult:
         """Run a fresh isolated simulation and return an immutable result.
 
@@ -2620,8 +2956,16 @@ class Model:
                 snapshot is built. Sessions created explicitly can use
                 ``cleanup=False`` and call ``close()`` themselves.
             observers: Additional read-only observers for kernel events.
+            inputs: Optional scenario input overrides validated against the
+                model's ``ScenarioInput`` definitions.
         """
-        return self.session(seed=seed, until=until, cleanup=cleanup, observers=observers).run()
+        return self.session(
+            seed=seed,
+            until=until,
+            cleanup=cleanup,
+            observers=observers,
+            inputs=inputs,
+        ).run()
 
 
 class SimulationSession:
@@ -2633,6 +2977,7 @@ class SimulationSession:
         "_cleanup",
         "_closed",
         "_exit_stats",
+        "_inputs",
         "_list_kinds",
         "_message_classes",
         "_message_lists",
@@ -2644,8 +2989,10 @@ class SimulationSession:
         "_resource_stats",
         "_runtime",
         "_seed",
+        "_table_recorders",
         "_tables",
         "_trackers",
+        "_trajectory_recorders",
         "_until",
     )
 
@@ -2657,6 +3004,7 @@ class SimulationSession:
         until: float | None = None,
         cleanup: bool = True,
         observers: Iterable[Observer] = (),
+        inputs: Mapping[str, object] | None = None,
     ) -> None:
         validated_seed = _validated_seed(seed)
         validated_until: float | None
@@ -2677,17 +3025,29 @@ class SimulationSession:
 
         model.validate()
         self._model = model
+        self._inputs = model.resolve_inputs(inputs)
         self._seed = validated_seed
         self._until = validated_until
         self._cleanup = validated_cleanup
         self._closed = False
         self._ran = False
         self._runtime: NetworkRuntime | None = None
-        self._builder = ResultBuilder(metadata={"model": model.name, "seed": validated_seed})
+        metadata: dict[str, object] = {"model": model.name, "seed": validated_seed}
+        for input_name, input_value in self._inputs.items():
+            metadata[f"input.{input_name}"] = input_value
+        self._builder = ResultBuilder(metadata=metadata)
         self._random = RandomStreams(validated_seed)
         self._tables: dict[str, FrequencyTable] = {
             name: table.fresh()
             for name, table in model._tables.items()  # pyright: ignore[reportPrivateUsage]
+        }
+        self._trajectory_recorders: dict[str, TrajectoryRecorder] = {
+            name: recorder.fresh()
+            for name, recorder in model._trajectory_recorders.items()  # pyright: ignore[reportPrivateUsage]
+        }
+        self._table_recorders: dict[str, TableRecorder] = {
+            name: recorder.fresh()
+            for name, recorder in model._table_recorders.items()  # pyright: ignore[reportPrivateUsage]
         }
         self._queue_stats: dict[str, QueueStats] = {}
         self._resource_stats: dict[str, ResourceStats] = {}
@@ -2783,6 +3143,54 @@ class SimulationSession:
         self._resource_stats.clear()
         self._exit_stats.clear()
         self._tables.clear()
+        self._trajectory_recorders.clear()
+        self._table_recorders.clear()
+        self._inputs.clear()
+
+    @property
+    def inputs(self) -> dict[str, SpecScalar]:
+        """Resolved scenario-input values for this run."""
+        return dict(self._inputs)
+
+    def input(self, name: str) -> SpecScalar:
+        """Return one resolved scenario-input value by name."""
+        if name not in self._inputs:
+            raise AuthoringError(
+                f"Model {self._model.name!r} has no scenario input named {name!r}."
+            )
+        return self._inputs[name]
+
+    @property
+    def trajectory_recorders(self) -> dict[str, TrajectoryRecorder]:
+        """Current run trajectory recorders in model declaration order."""
+        return dict(self._trajectory_recorders)
+
+    def trajectory_recorder(self, name: str) -> TrajectoryRecorder:
+        """Return the current run's trajectory recorder by name."""
+        if self._closed:
+            raise AuthoringError("Simulation session is closed.")
+        recorder = self._trajectory_recorders.get(name)
+        if recorder is None:
+            raise AuthoringError(
+                f"Model {self._model.name!r} has no trajectory recorder named {name!r}."
+            )
+        return recorder
+
+    @property
+    def table_recorders(self) -> dict[str, TableRecorder]:
+        """Current run table recorders in model declaration order."""
+        return dict(self._table_recorders)
+
+    def table_recorder(self, name: str) -> TableRecorder:
+        """Return the current run's table recorder by name."""
+        if self._closed:
+            raise AuthoringError("Simulation session is closed.")
+        recorder = self._table_recorders.get(name)
+        if recorder is None:
+            raise AuthoringError(
+                f"Model {self._model.name!r} has no table recorder named {name!r}."
+            )
+        return recorder
 
     @property
     def frequency_tables(self) -> dict[str, FrequencyTable]:
@@ -2948,8 +3356,15 @@ class SimulationSession:
             )
             for tracker in self._trackers:
                 tracker.record_metrics(self._builder, end_time)
+            for trajectory_recorder in self._trajectory_recorders.values():
+                trajectory = trajectory_recorder.to_trajectory()
+                if trajectory is not None:
+                    self._builder.set_trajectory(trajectory)
+            for table_recorder in self._table_recorders.values():
+                self._builder.set_table(table_recorder.to_result_table())
             for table in self._tables.values():
                 table.record_metrics(self._builder)
+                self._builder.set_table(table.to_result_table())
             result = self._builder.snapshot()
         finally:
             if self._cleanup:

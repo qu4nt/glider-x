@@ -69,7 +69,10 @@ antithetic sampling, and core/extended distributions are documented in
 [Seeded random streams](random-streams.md). Online accumulators, queue, resource,
 and exit metrics, observer events, result snapshots, and stable metric names are
 documented in
-[Statistics, results, and observers](statistics-results-observers.md).
+[Statistics, results, and observers](statistics-results-observers.md). Named
+trajectory/table recorders, structured result tables, report rendering, CSV/JSON
+exports, and scenario inputs are documented in
+[Recorders, reports, and exports](recorders-reports-exports.md).
 
 ## Related decisions
 
