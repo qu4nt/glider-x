@@ -52,7 +52,7 @@ from gliderx.reporting import (
 from gliderx.scenario import ScenarioInput
 from gliderx.spec.model import CurveMode
 from gliderx.utils import finite_number
-from gliderx.validation import NonNegative, Positive, parameters
+from gliderx.validation import NonNegative, Positive, Probability, TupleOf, parameters
 
 __all__ = [
     "Array",
@@ -81,6 +81,7 @@ __all__ = [
     "NodeCollection",
     "NonNegative",
     "Positive",
+    "Probability",
     "Resource",
     "ResultTable",
     "ScenarioInput",
@@ -89,6 +90,7 @@ __all__ = [
     "TableRecorder",
     "Trajectory",
     "TrajectoryRecorder",
+    "TupleOf",
     "__version__",
     "export_result_json",
     "export_result_tables_csv",

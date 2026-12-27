@@ -57,6 +57,42 @@ def test_parameters_decorator_generates_validation_and_defaults() -> None:
             Scenario(**cast("Any", kwargs))
 
 
+def test_probability_and_fixed_tuple_constraints_are_declarative() -> None:
+    @gx.parameters
+    class Scenario:
+        chance: Annotated[float, gx.Probability()] = 0
+        waits: Annotated[tuple[float, float], gx.TupleOf(2, gx.Positive())] = (1, 2)
+        deviations: Annotated[tuple[float, float], gx.TupleOf(2, gx.NonNegative())] = (0, 0)
+
+    scenario = Scenario()
+    assert scenario.chance == 0.0
+    assert scenario.waits == (1.0, 2.0)
+    assert scenario.deviations == (0.0, 0.0)
+    assert all(isinstance(value, float) for value in (scenario.waits + scenario.deviations))
+    assert Scenario(chance=1).chance == 1.0
+
+    for kwargs, message in (
+        ({"chance": -0.01}, "chance must be between 0 and 1"),
+        ({"chance": 1.01}, "chance must be between 0 and 1"),
+        ({"chance": float("nan")}, "chance must be a finite number"),
+        ({"chance": True}, "chance must be a finite number"),
+        ({"waits": (1.0, 2.0, 3.0)}, "waits must be a tuple of 2 numbers"),
+        ({"waits": [1.0, 2.0]}, "waits must be a tuple of 2 numbers"),
+        ({"waits": (1.0, 0.0)}, r"waits\[2\] must be positive"),
+        ({"waits": (True, 1.0)}, r"waits\[1\] must be a finite number"),
+        ({"deviations": (1.0, -0.1)}, r"deviations\[2\] must be non-negative"),
+    ):
+        with pytest.raises(AuthoringError, match=message):
+            Scenario(**cast("Any", kwargs))
+
+    with pytest.raises(AuthoringError, match="TupleOf length must be a positive integer"):
+        gx.TupleOf(0, gx.Positive())
+    with pytest.raises(AuthoringError, match="TupleOf length must be a positive integer"):
+        gx.TupleOf(cast("Any", True), gx.Positive())
+    with pytest.raises(AuthoringError, match="TupleOf item must be a FieldConstraint"):
+        gx.TupleOf(2, cast("Any", "positive"))
+
+
 def test_parameters_decorator_preserves_existing_post_init() -> None:
     @gx.parameters
     class Doubled:
