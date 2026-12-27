@@ -36,9 +36,9 @@ individual issues are designed.
 |---|---|---|---|---|---|
 | 1 | [Simple Teller](simple-teller.md) | Basic discrete | Input, Resource, Exit, Autonomous; `IT`, `STAY`, `ACT`, `LL`, `OUTG`, `PAUSE`, `ENDSIMUL`; exponential and Gaussian variates; statistics | Screenshot 1; [GLIDER-X migration](simple-teller.md) | M1 (done) |
 | 2 | Bureaucratic System | Basic discrete | Indexed Line and Gate nodes, typed messages, `STATE`, `BEGINSCAN`, `STOPSCAN`, `BER`, `UNIFI`, indexed `ACT`, global arrays | Screenshot 2 | M2 |
-| 3 | Graphing the Values of a Queue | Basic discrete | Queue-length trajectory, `GRAPH`, `LL(EL)`, exponential variates, autonomous observer, statistical mean | Screenshot 3 | M2 |
+| 3 | [Graphing the Values of a Queue](queue-graph.md) | Basic discrete | Queue-length trajectory, `GRAPH`, `LL(EL)`, exponential variates, autonomous observer, statistical mean | Screenshot 3; [GLIDER-X migration](queue-graph.md) | M2 (done) |
 | 4 | Bank Teller with Two Functions | Basic discrete | Procedure-typed message field, procedures as handlers, `ERLG`, `GAUSS`, `NORM`, `UNIF`, conditional routing, report values | Documented behaviour | M2 |
-| 5 | Filing the Values of a Queue | Basic discrete | Sampled time series recorded from Input and Exit, `FILE`, `LL`, exponential variates | Documented behaviour | M2 |
+| 5 | [Filing the Values of a Queue](queue-file.md) | Basic discrete | Sampled time series recorded from Input and Exit, `FILE`, `LL`, exponential variates | Documented behaviour; [GLIDER-X migration](queue-file.md) | M2 (done) |
 | 6 | Port with Four Kinds of Ships | Basic discrete | `GFUNCTIONS` with `DISC`, `POLYG`, `SPLINE`, and `FREQ`; enums; arrays; parametric capacities; `MSTL` and `DMSTL`; multi-exit routing | Documented behaviour | M2 |
 | 7 | System with Three Queues | Basic discrete | Line, Gate, Decision, Resource; custom release routing; `TABLES`/`TAB`; `FILE`; `EXPER`; `GFUNCTIONS`; enum fields; stream seeds; priority-ready queue | Documented behaviour | M2 |
 | 8 | Processing Parts with Temperature Adjusting | Advanced discrete | Preemption, custom `RELEASE`, list scans and mutation, `FIRST` insertion, `REPORT`, `ENTR`, `STOPSCAN`, stream selection | Documented behaviour | M4 |

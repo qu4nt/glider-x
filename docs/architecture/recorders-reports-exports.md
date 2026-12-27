@@ -169,8 +169,17 @@ result = model.run(seed=42, until=1000.0, inputs={"mean_interarrival": 5.0})
 | `INTI variable: format: title` / `INTI curve` | Declare `model.add_input(...)` definitions with defaults/constraints/descriptions; override with `model.run(inputs={...})`, `session(..., inputs={...})`, or repeated CLI `--input NAME=VALUE`. No interactive prompt replaces model state implicitly. |
 | `TABLES`/`TAB` histogram output | Keep `FrequencyTable`/`ctx.tabulate`; inspect `ctx.frequency_table(name).to_dict()` or `result.table(name)` and export CSV/JSON. |
 
-Example 5 (FILE) becomes a `TableRecorder` with `("time", "queue_length")`
-columns and `export_result_tables_csv`. Example 3/17 (GRAPH) becomes a
-`TrajectoryRecorder` sampled at queue changes or periodic activations and
-exported as `time,value` CSV. Example 1's `INTI` values become `ScenarioInput`
-definitions passed through `inputs=` or `--input`.
+Worked migrations are available for
+[Example 3: Graphing the Values of a Queue](../examples/queue-graph.md) and
+[Example 5: Filing the Values of a Queue](../examples/queue-file.md):
+
+- Example 3 (`GRAPH`) becomes named `TrajectoryRecorder`s sampled by an
+  Autonomous observer scheduled with zero delay from arrival and exit hooks,
+  with `queue.length`, constant `queue.mean_reference`, and rolling
+  `queue.statistical_mean` trajectories exported as CSV/JSON.
+- Example 5 (`FILE`) becomes a `TableRecorder` with `("time", "queue_length")`
+  columns and a structured `queue_samples` result table exported with
+  `export_result_tables_csv` or `--export-csv`.
+- Example 1's `INTI` values become scenario parameters; models can also declare
+  `ScenarioInput` definitions passed through `inputs=` or repeated CLI
+  `--input NAME=VALUE` flags.
