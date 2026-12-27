@@ -72,6 +72,9 @@ connections.
   [Curves and frequency functions](#curves-and-frequency-functions). Inspect
   attached curves with `model.curves`, `model.curve(name)`, `model.get_curve`,
   and `model.curve_specs`.
+- `model.add_table(table)` or `model.add_table(name, table)` attaches a
+  `FrequencyTable` definition (legacy `TABLES`); every run gets a fresh
+  zero-count copy. See [List statistics, tabulation, and reset](#list-statistics-tabulation-and-reset).
 - `model.connect(source, *targets)` sets explicit successors for a source and
   returns the model for chaining. It may be called once per source. An empty
   target list explicitly removes successors. Targets may be node objects or node
@@ -195,8 +198,8 @@ per predecessor.
 ### Resource
 
 `gx.Resource(name, capacity=1.0, service_time=0.0, entry_list=None,
-internal_list=None, position="last")` validates capacity as a positive finite
-number or parametric capacity source (see
+internal_list=None, position="last", on_release=None)` validates capacity as a
+positive finite number or parametric capacity source (see
 [Parametric resource capacities](#parametric-resource-capacities)) and service
 time as a non-negative finite number, declarative `Distribution`, or callback.
 When given a distribution, the default serve behavior samples it from the
@@ -205,11 +208,24 @@ return the duration or call `ctx.stay(duration)`; doing both or neither is an
 `AuthoringError`.
 
 Messages wait in `EL_<name>`, are admitted while capacity remains, occupy
-`IL_<name>`, and depart deterministically while releasing capacity. Capacity can
-also be queried/updated at runtime with `ctx.resource_capacity(node=None)` and
+`IL_<name>`, and depart deterministically. Capacity can also be queried/updated
+at runtime with `ctx.resource_capacity(node=None)` and
 `ctx.set_resource_capacity(value, node=None)`; increasing capacity marks the
 resource for rescanning, and decreasing it preserves active allocations while
-blocking new admissions. See
+blocking new admissions.
+
+`on_release(ctx, message)` runs at scheduled departure while the allocation is
+still counted in `ctx.resource_in_use()` (legacy `RELEASE`). The hook may adjust
+message fields, inspect state (`ctx.resource_in_use()`,
+`ctx.resource_available()`, `ctx.held_resource_capacity()`), and route via
+`ctx.send(...)`; if it does not route, the message follows default successors
+after the hook. Capacity is freed automatically after the hook unless the hook
+calls `ctx.hold_resource_release()` (legacy `NOTFREE`). Held capacity remains in
+`in_use` and blocks queued admissions until any node calls
+`ctx.release_resource(node, amount=1.0)` (legacy `FREE`), which returns the
+released amount and shares `ResourceStats` accounting consistently. Held unit
+allocations are released FIFO as whole allocations; partial fractions raise
+`NodeStateError`. See
 [Core node runtime](../architecture/core-nodes.md) for kernel-level details.
 
 ### Exit
@@ -407,6 +423,78 @@ updated while running with `ctx.set_resource_capacity(new_value, node)` (or
 `ResourceCapacityEvent` observers, mark the resource for rescanning, preserve
 active allocations when capacity decreases, and update capacity/utilisation
 metrics.
+
+## List statistics, tabulation, and reset
+
+In callbacks, list statistics reflect the current simulation time (legacy list
+functions in parentheses):
+
+```python
+summary = ctx.list_statistics("EL_queue")  # complete QueueSummary snapshot
+length = ctx.list_length("EL_queue")  # LL (live state, not cleared)
+ctx.list_entries("EL_queue")  # ENTR (since last reset)
+ctx.list_max_length("EL_queue")  # MAXL
+ctx.list_min_length("EL_queue")  # MINL
+ctx.list_mean_length("EL_queue")  # MEDL
+ctx.list_length_std_dev("EL_queue")  # DMEDL
+ctx.list_wait_mean("EL_queue")  # MSTL or None before first exit
+ctx.list_wait_std_dev("EL_queue")  # DMSTL
+ctx.list_empty_time("EL_queue")  # TFREE
+```
+
+`summary` fields map to `max_length`, `length_min`, `length_mean`,
+`length_std_dev`, `wait_mean`, `wait_std_dev`, `empty_time`, and `entries`; wait
+statistics are `None` until a message has left the list. Time-weighted length
+standard deviation is population over elapsed time; wait standard deviation is
+the unbiased sample standard deviation over completed stays.
+
+Attach frequency tables to a model (legacy `TABLES`) and add values in callbacks
+(legacy `TAB`):
+
+```python
+table = gx.FrequencyTable("durations", start=0.0, width=5.0, intervals=15)
+model.add_table(table)  # or model.add_table("durations", table)
+
+
+def on_exit(ctx, job):
+    ctx.tabulate(ctx.now, "durations")  # returns class index
+    current = ctx.frequency_table("durations")
+    exported = current.to_dict()  # {"edges", "counts", "bins", ...}
+```
+
+- Uniform classes use `start`, `width`, `intervals`; non-uniform classes use
+  `FrequencyTable.from_edges(name, edges)`. Values below the first edge go to
+  underflow, values on an edge start the interval `[low, high)`, and values at or
+  above the last edge go to overflow. Counts are ordered
+  `(underflow, interval_0, ..., interval_N-1, overflow)`.
+- `summary()`/`to_dict()` export bins (kind, low/high, count, relative frequency)
+  and counts; empty tables report relative frequency `0.0`. Each run records
+  `table.<name>.total`, `.underflow`, `.overflow`, `.interval_<i>.count`, and
+  `.interval_<i>.relative_frequency` metrics. Model definitions are not mutated:
+  each run uses a fresh zero-count copy.
+- `ctx.tabulate(value, table)` accepts a table name or attached
+  `FrequencyTable`; invalid values raise `StatisticsError`, unknown tables raise
+  `AuthoringError`.
+
+`ctx.clear_statistics(**selectors)` implements `CLRSTAT`:
+
+```python
+ctx.clear_statistics()  # all auto trackers + tables
+ctx.clear_statistics(nodes=["clerk"])  # clerk resource/exit + its lists
+ctx.clear_statistics(lists=["EL_queue"])  # one queue tracker
+ctx.clear_statistics(tables=["durations"])  # one frequency table
+```
+
+Reset does not change simulation state: list contents, messages, active/held
+allocations, schedules, and RNG streams remain untouched. Queue time-weighted
+windows restart with the current length and full waits of pre-reset messages
+are recorded on later exit; resource capacity/current in-use/active count are
+preserved while counters and integrals restart; exit samples and table counts
+clear. Custom metrics set with `ctx.set_metric`/`ctx.observe` are not automatic
+statistics and are left untouched. See
+[Statistics, results, and observers](../architecture/statistics-results-observers.md#clearing-statistics-legacy-clrstat)
+for exact definitions. `SimulationSession.clear_statistics(...)` and
+`session.frequency_table(name)` provide the same operations outside callbacks.
 
 ## Parameters and validation
 
@@ -701,11 +789,18 @@ Every authoring callback receives `ModelContext`:
 | `once_per_event(token="default")` | True once per node/token in the current event batch (`DOEVENT` equivalent). |
 | `stay(duration)` | Declare the service duration once inside a Resource `service_time` callback. |
 | `queue_length(node)` | Current number of messages waiting in a node's entry list (for a Resource, its waiting queue `EL_<name>` excluding messages in service; for a Decision, the total across its per-predecessor lists). |
-| `list_length(list_name)` | Current length of any kernel message list by explicit name. |
+| `list_length(list_name)` | Current length of any kernel message list by explicit name (`LL`). |
+| `list_statistics(list_name)` | Current immutable `QueueSummary` snapshot for a list. |
+| `list_entries` / `list_max_length` / `list_min_length` / `list_mean_length` / `list_length_std_dev` | List statistics since reset (`ENTR`, `MAXL`, `MINL`, `MEDL`, `DMEDL`). |
+| `list_wait_mean` / `list_wait_std_dev` / `list_empty_time` | Completed wait mean/std dev and empty time (`MSTL`, `DMSTL`, `TFREE`). |
+| `tabulate(value, table)` / `frequency_table(name)` | Add to or inspect a model frequency table for the current run (`TAB`). |
+| `clear_statistics(nodes=None, lists=None, tables=None)` | Reset all or selected automatic statistics/tables at the current time (`CLRSTAT`). |
 | `list_messages(list_name)` | Live typed views of messages in a named list, in list order. |
 | `take_message(list_name, index=0)` | Remove and return a live typed message from a named list, or `None` when empty. |
 | `gate_is_open(node=None)` / `set_gate_open(bool, node=None)` / `toggle_gate(node=None)` | Inspect or change Gate state during a run; `node=None` targets the current node. |
 | `resource_capacity(node=None)` / `set_resource_capacity(value, node=None)` | Read or update a Resource node's capacity at the current time. |
+| `resource_in_use` / `resource_available` / `held_resource_capacity` | Inspect total allocated (active + held), available, and retained capacity on a Resource. |
+| `hold_resource_release()` / `release_resource(node=None, amount=1.0)` | In a Resource `on_release` hook retain departing capacity (`NOTFREE`), or later free held capacity (`FREE`). |
 | `set_metric(name, value, unit=None, description="")` | Add or replace a scalar result metric. |
 | `get_metric(name, default=None)` | Read the current value of a result metric. |
 | `increment_metric(name, amount=1, initial=0, unit=None, description=None)` | Increment a numeric metric (starting from `initial` if absent), preserving existing unit/description unless replaced. |
@@ -735,10 +830,13 @@ session, runs it once, and returns an immutable `SimulationResult`.
   statistics trackers still run.
 
 Runs are isolated: the model definition is never mutated, each run has its own
-runtime, message identities, random streams, and result builder, and the same
-seed produces identical results. A run whose final simulation time is zero
-cannot produce time-weighted metrics and raises `AuthoringError`; set `until > 0`
-or schedule an event after time zero.
+runtime, message identities, random streams, frequency tables, and result
+builder, and the same seed produces identical results. A run whose final
+simulation time is zero cannot produce time-weighted metrics and raises
+`AuthoringError`; set `until > 0` or schedule an event after time zero.
+`session.frequency_tables` / `session.frequency_table(name)` expose run tables
+before closing; `session.clear_statistics(...)` resets selected automatic
+statistics at an explicit or current time.
 
 Automatic metrics use stable names:
 
@@ -796,6 +894,8 @@ placement/copies, scheduled/immediate activation and deactivation, explicit scan
 controls, indexed node collections, typed arrays, integer-backed enumerations,
 parametric/dynamic resource capacities, empirical curves and frequency tables
 in callbacks and portable specifications, the extended univariate and
-multivariate discrete distributions, results, and the basic CLI. Continuous
-nodes, portable JSON/YAML export of Python models, preemption, ordering, and
-partial resource use arrive in later milestones.
+multivariate discrete distributions, custom resource release hooks with held
+capacity accounting, extended list statistics, frequency tables with
+underflow/overflow classes, statistics reset, results, and the basic CLI.
+Continuous nodes, portable JSON/YAML export of Python models, preemption,
+ordering, and partial resource use arrive in later milestones.

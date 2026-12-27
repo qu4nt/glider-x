@@ -56,6 +56,7 @@ from gliderx.kernel.nodes import (
     GateRouteHandler,
     GeneralNode,
     GeneralScanHandler,
+    HeldAllocation,
     InputNode,
     InterarrivalSource,
     LineDiscipline,
@@ -65,6 +66,7 @@ from gliderx.kernel.nodes import (
     NodeContext,
     PayloadSource,
     ReceiveHandler,
+    ReleaseHandler,
     ResourceNode,
     ServiceTimeSource,
 )
@@ -119,6 +121,12 @@ from gliderx.kernel.stats import (
     TimeWeightedStats,
     TimeWeightedSummary,
 )
+from gliderx.kernel.tabulation import (
+    FrequencyBin,
+    FrequencyBinKind,
+    FrequencyTable,
+    FrequencyTableSummary,
+)
 from gliderx.kernel.trace import TraceCallback, TraceKind, TraceRecord
 
 __all__ = [
@@ -145,10 +153,15 @@ __all__ = [
     "ExitStats",
     "ExitSummary",
     "ForeignMessageError",
+    "FrequencyBin",
+    "FrequencyBinKind",
+    "FrequencyTable",
+    "FrequencyTableSummary",
     "GateNode",
     "GateRouteHandler",
     "GeneralNode",
     "GeneralScanHandler",
+    "HeldAllocation",
     "InputNode",
     "InterarrivalSource",
     "InvalidCapacityError",
@@ -198,6 +211,7 @@ __all__ = [
     "ReactionStateError",
     "ReactionStepFn",
     "ReceiveHandler",
+    "ReleaseHandler",
     "ResourceCapacityEvent",
     "ResourceEvent",
     "ResourceEventKind",

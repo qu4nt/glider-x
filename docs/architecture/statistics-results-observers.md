@@ -73,7 +73,7 @@ list.
 | `length.mean`, `.variance`, `.std_dev`, `.min`, `.max` | Time-weighted list length over `[start_time, end_time]`. |
 | `final_length` | Number of messages in the list at the summary time. |
 | `max_length` | Maximum observed length (peak occupancy). |
-| `entries`, `exits` | Number of successful insertions and removals. |
+| `entries`, `exits` | Number of successful insertions and removals since reset. |
 | `empty_time` | Total time the list had length zero. |
 | `empty_fraction` | `empty_time / elapsed`. |
 | `wait.count` | Number of completed stays (insertions that were later removed). |
@@ -86,6 +86,26 @@ The authoring session creates one `QueueStats` tracker for every unique entry an
 internal list of every node (Line, Gate, Decision, Resource, Exit, and General
 with explicit lists), deduplicating explicitly shared `MessageList` objects.
 
+Legacy GLIDER list functions map directly to `QueueSummary` fields and the
+authoring `ModelContext` helpers:
+
+| Legacy function | `QueueSummary` field | `ModelContext` helper |
+|---|---|---|
+| `LL(list)` | live list length (state, not a tracker field) | `ctx.list_length(name)` |
+| `MAXL(list)` | `max_length` (peak since reset) | `ctx.list_max_length(name)` |
+| `MINL(list)` | `length_min` | `ctx.list_min_length(name)` |
+| `MEDL(list)` | `length_mean` | `ctx.list_mean_length(name)` |
+| `DMEDL(list)` | `length_std_dev` | `ctx.list_length_std_dev(name)` |
+| `MSTL(list)` | `wait_mean` (`None` before first completed stay) | `ctx.list_wait_mean(name)` |
+| `DMSTL(list)` | `wait_std_dev` | `ctx.list_wait_std_dev(name)` |
+| `TFREE(list)` | `empty_time` | `ctx.list_empty_time(name)` |
+| `ENTR(list)` | `entries` | `ctx.list_entries(name)` |
+
+`ctx.list_statistics(name)` returns the complete immutable `QueueSummary` at the
+current simulation time. Time-weighted length metrics use the population
+time-weighted standard deviation; wait metrics use the unbiased sample standard
+deviation over completed stays.
+
 ### `ResourceStats(node_id, capacity=None, start_time=0.0)`
 
 Consumes `ResourceEvent` records for one Resource node. The `in_use` process is
@@ -97,8 +117,8 @@ time-weighted, starting from zero:
 | `utilisation.mean` | `in_use_mean / capacity`. |
 | `utilisation.max` | `in_use_max / capacity`. |
 | `allocated_time` | Integral of capacity in use over elapsed time (`in_use_mean * elapsed`). |
-| `admitted`, `departed` | Number of admission and departure events. |
-| `active` | `admitted - departed`, allocations still active at summary time. |
+| `admitted`, `departed` | Number of admission and departure events since reset. |
+| `active` | Current number of allocations still active (including held capacity); preserved as state across a statistics reset. |
 | `capacity` | Current Resource capacity, or `None` when no event and no constructor capacity was supplied. |
 
 Capacity updates are supported through `ResourceCapacityEvent`: the tracker
@@ -118,6 +138,77 @@ model up to exit processing.
 |---|---|
 | `count` | Number of processed exit events. |
 | `sojourn.mean`, `.variance`, `.std_dev`, `.min`, `.max` | Sample statistics over sojourn times; `None` when `count` is zero. |
+
+## Clearing statistics (legacy `CLRSTAT`)
+
+Each tracker supports `reset(at_time)` and each `FrequencyTable` supports
+`reset()`. At the authoring layer:
+
+- `ctx.clear_statistics()` resets every automatic queue/list, resource, and exit
+  tracker and every model frequency table at the current simulation time;
+- `ctx.clear_statistics(nodes=..., lists=..., tables=...)` resets only the
+  selected categories: selected nodes reset their resource/exit trackers and
+  associated message-list trackers, selected `lists` reset named `QueueStats`,
+  and selected `tables` reset named `FrequencyTable` objects;
+- `SimulationSession.clear_statistics(at_time=None, nodes=..., lists=..., tables=...)`
+  provides the same operation outside callbacks (default time: current clock).
+
+Reset semantics are explicit and preserve simulation state:
+
+| Tracker/table | Preserved at reset | Restarted |
+|---|---|---|
+| `QueueStats` | Current list contents, ownership, message entry timestamps, and event sequence; live list length (`LL`) is unchanged. | Time-weighted length window starts at `at_time` with the current length as its initial value; `MAXL` and `MINL` restart from the current length; `entries`, `exits`, completed-wait sample, and `TFREE` reset. A message that entered before reset and exits later is counted as an exit after reset (its earlier entry was cleared) and records its full wait from original entry. |
+| `ResourceStats` | Capacity, current `in_use` value, utilisation ratio, and current `active` allocation count (including held allocations). | Admission/departure counters, time-weighted in-use/utilisation integrals and extrema, and `allocated_time` restart at `at_time`. After a reset `active` is a state gauge and need not equal `admitted - departed`. |
+| `ExitStats` | No message or model state. | Sojourn sample, count, and observation window restart at `at_time`. |
+| `FrequencyTable` | Class edges/configuration and table name. | All class counts reset to zero. |
+
+Clearing statistics never changes messages, list contents, active or held
+resource allocations, scheduled events, random stream states, model variables, or
+user-created `ResultBuilder` metrics/trajectories. Resets must use a time not
+earlier than the tracker's last observation (`InvalidTimeError`); summaries at a
+reset instant before positive elapsed time still raise `StatisticsError` as
+usual. A node's `ctx.clear_statistics()` is equivalent to the legacy global
+`CLRSTAT` for GLIDER-X's automatic statistics and tabulations.
+
+## Frequency tables (legacy `TABLES` / `TAB`)
+
+`gliderx.kernel.FrequencyTable` counts finite observations in ordered classes.
+The legacy uniform declaration `<start>, <intervals>, <width>` maps to
+`FrequencyTable(name, start=..., width=..., intervals=...)`; explicit non-uniform
+classes are created with `FrequencyTable.from_edges(name, edges)`.
+
+Class boundaries are deterministic:
+
+- **underflow**: values strictly below the first edge;
+- **bounded intervals**: half-open `[low, high)` classes for each adjacent edge
+  pair, so a value exactly on an edge belongs to the interval starting there;
+- **overflow**: values greater than or equal to the last edge.
+
+For example `FrequencyTable("wait", start=0, width=5, intervals=15)` has 15
+intervals `[0, 5), ..., [70, 75)`, underflow `< 0`, and overflow `>= 75`.
+
+- `add(value)` / `bin_index(value)` classify a finite real observation; `add`
+  increments the count and returns its class index (`0` underflow, `1..N`
+  intervals, `N+1` overflow).
+- `counts` is `(underflow, interval_1, ..., interval_N, overflow)`;
+  `underflow_count`, `overflow_count`, and `total` expose aggregate counts.
+- `summary()` returns an immutable `FrequencyTableSummary` with `edges`, `bins`
+  (`FrequencyBin` records with `index`, `kind`, `low`, `high`, `count`, and
+  `relative_frequency`), and counts. Relative frequencies are `count / total`, or
+  `0.0` for an empty table. `to_dict()` exports the same structure as
+  JSON-compatible data (underflow has `low: null`; overflow has `high: null`).
+- `reset()` clears counts while keeping classes; `fresh()` returns a new
+  zero-count copy used by each simulation session so model definitions are never
+  mutated by runs.
+
+In authoring models, attach definitions with `model.add_table(table)` (or
+`model.add_table(name, table)`) and use `ctx.tabulate(value, "table_name")`
+inside any callback (legacy `TAB`). `ctx.frequency_table(name)` returns the
+current run's mutable table for inspection/export. Each run records scalar
+metrics `table.<name>.total`, `.underflow`, `.overflow`,
+`.interval_<i>.count`, and `.interval_<i>.relative_frequency` using
+`FrequencyTable.record_metrics(builder)`. A frequency table attached to a model
+is a statistics definition; clearing statistics resets its counts when selected.
 
 ## Stable metric names
 
@@ -140,6 +231,9 @@ A custom `prefix` replaces the default prefix. `QueueStats` records
 `.in_use.max`, `.in_use.final`, `.utilisation.mean`, `.utilisation.max`, and
 `.allocated_time`. `ExitStats` records `.count` and `.sojourn.mean`,
 `.sojourn.variance`, `.sojourn.std_dev`, `.sojourn.min`, `.sojourn.max`.
+`FrequencyTable("wait")` records `table.wait.total`, `table.wait.underflow`,
+`table.wait.overflow`, `table.wait.interval_0.count`, and
+`table.wait.interval_0.relative_frequency` (and similarly for each interval).
 
 Metric and trajectory names are dotted segments of letters, digits, and
 underscores; segments may start with an uppercase letter, so list names such as
@@ -147,13 +241,14 @@ underscores; segments may start with an uppercase letter, so list names such as
 
 ## Observer protocol
 
-An observation is one of three immutable dataclasses:
+An observation is one of four immutable dataclasses:
 
 - `ListEvent` — list entry/exit with list name/kind, message id, time, local
   sequence, and lengths before/after;
 - `ResourceEvent` — admission or departure snapshot with node id, time, message
   id, amount, capacity, in-use/available values, admission time, and departure
-  time;
+  time; when a release hook holds capacity, the `departed` event is delayed until
+  the held capacity is explicitly released;
 - `ResourceCapacityEvent` — capacity change snapshot with node id, time, old/new
   capacity, in-use, and available values;
 - `ExitEvent` — processing snapshot with node id, time, message id, message
@@ -221,5 +316,14 @@ print(snapshot.format_text(title="Clinic"))
   their names are documented and tested rather than inferred from formatting.
 - Exit sojourn is computed from message creation time to Exit processing time,
   independent of console output.
-- Statistics reset (`CLRSTAT`) and per-replication aggregation are not part of
-  this milestone; trackers accumulate from their `start_time`.
+- Statistics reset (`CLRSTAT`) maps to explicit tracker `reset(at_time)` calls
+  and `ctx.clear_statistics(...)`; reset preserves current queue/resource state,
+  restarts time-weighted windows at the reset time, and leaves custom user result
+  metrics untouched. Per-replication aggregation remains for the experiment
+  engine milestone.
+- Legacy list functions (`LL`, `MAXL`, `MINL`, `MEDL`, `DMEDL`, `MSTL`, `DMSTL`,
+  `TFREE`, `ENTR`) map to `QueueSummary` fields and `ModelContext` helpers; the
+  standard deviation definitions are documented above.
+- Legacy `TABLES`/`TAB` map to `FrequencyTable` and `ctx.tabulate`; bins are
+  exported as structured `FrequencyTableSummary`/`FrequencyBin` data and
+  JSON-compatible dictionaries rather than formatted histograms.

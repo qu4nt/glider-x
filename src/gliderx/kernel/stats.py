@@ -126,6 +126,15 @@ class RunningMoments:
             total=self._total,
         )
 
+    def reset(self) -> None:
+        """Discard accumulated observations and return to the empty state."""
+        self._count = 0
+        self._mean = 0.0
+        self._m2 = 0.0
+        self._total = 0.0
+        self._min = math.inf
+        self._max = -math.inf
+
 
 class TimeWeightedStats:
     """Piecewise-constant time-weighted statistics.
@@ -217,6 +226,26 @@ class TimeWeightedStats:
             max=self._max,
             final=self._current,
         )
+
+    def reset(self, at_time: float) -> None:
+        """Start a new observation window at ``at_time`` from the current value.
+
+        Accumulated area, extrema, and history before ``at_time`` are discarded;
+        the current piecewise-constant value remains in force from the new
+        start time. This is the accumulator primitive behind ``CLRSTAT``.
+        """
+        time = coerce_time(at_time, name="at_time")
+        if time < self._last_time:
+            raise InvalidTimeError(
+                f"Cannot reset time-weighted statistics at {time}; "
+                f"last observation was at {self._last_time}."
+            )
+        self._start_time = time
+        self._last_time = time
+        self._area = 0.0
+        self._area_sq = 0.0
+        self._min = self._current
+        self._max = self._current
 
 
 @dataclass(frozen=True, slots=True)
@@ -376,6 +405,29 @@ class QueueStats:
             wait_max=None if waits is None else waits.max,
         )
 
+    def reset(self, at_time: float) -> None:
+        """Clear accumulated list statistics at ``at_time``.
+
+        Current list contents, message entry timestamps, and event sequencing
+        are preserved. Counts, completed-wait observations, empty time, and
+        length integrals restart at ``at_time`` with the current length as the
+        initial time-weighted value and peak. Waits of messages that entered
+        before the reset and exit later are recorded in full when they exit.
+        """
+        time = coerce_time(at_time, name="at_time")
+        if time < self._last_time:
+            raise InvalidTimeError(
+                f"Cannot reset QueueStats {self._list_name!r} at {time}; "
+                f"last event was at {self._last_time}."
+            )
+        self._lengths.reset(time)
+        self._waits.reset()
+        self._empty_time = 0.0
+        self._entries = 0
+        self._exits = 0
+        self._max_length = self._current_length
+        self._last_time = time
+
     def record_metrics(
         self,
         builder: ResultBuilder,
@@ -432,6 +484,7 @@ class ResourceStats:
     """Observer computing time-weighted capacity usage for one Resource node."""
 
     __slots__ = (
+        "_active",
         "_admitted",
         "_capacity",
         "_departed",
@@ -460,6 +513,7 @@ class ResourceStats:
         self._utilisation = TimeWeightedStats(0.0, start_time=self._start_time)
         self._admitted = 0
         self._departed = 0
+        self._active = 0
         self._last_time = self._start_time
 
     @property
@@ -502,13 +556,35 @@ class ResourceStats:
         self._utilisation.observe(event.in_use / event_capacity, event.time)
         if event.kind is ResourceEventKind.ADMITTED:
             self._admitted += 1
+            self._active += 1
         else:
-            if self._departed >= self._admitted:
+            if self._active <= 0:
                 raise StatisticsError(
                     f"ResourceStats {self._node_id!r} observed more departures than admissions."
                 )
             self._departed += 1
+            self._active -= 1
         self._last_time = event.time
+
+    def reset(self, at_time: float) -> None:
+        """Clear accumulated resource statistics at ``at_time``.
+
+        Capacity, current in-use value, utilisation ratio, and the actual number
+        of active allocations are preserved as simulation state. Admission and
+        departure counters, time-weighted integrals, extrema, and allocated time
+        restart from ``at_time``.
+        """
+        time = coerce_time(at_time, name="at_time")
+        if time < self._last_time:
+            raise InvalidTimeError(
+                f"Cannot reset ResourceStats {self._node_id!r} at {time}; "
+                f"last event was at {self._last_time}."
+            )
+        self._in_use.reset(time)
+        self._utilisation.reset(time)
+        self._admitted = 0
+        self._departed = 0
+        self._last_time = time
 
     def summary(self, at_time: float) -> ResourceSummary:
         """Return time-weighted in-use and utilisation metrics at ``at_time``."""
@@ -522,7 +598,7 @@ class ResourceStats:
             capacity=capacity,
             admitted=self._admitted,
             departed=self._departed,
-            active=self._admitted - self._departed,
+            active=self._active,
             in_use_mean=usage.mean,
             in_use_variance=usage.variance,
             in_use_std_dev=usage.std_dev,
@@ -604,6 +680,18 @@ class ExitStats:
             )
         self._sojourn.observe(event.sojourn_time)
         self._last_time = event.time
+
+    def reset(self, at_time: float) -> None:
+        """Clear accumulated exit sojourn statistics at ``at_time``."""
+        time = coerce_time(at_time, name="at_time")
+        if time < self._last_time:
+            raise InvalidTimeError(
+                f"Cannot reset ExitStats {self._node_id!r} at {time}; "
+                f"last exit was at {self._last_time}."
+            )
+        self._sojourn.reset()
+        self._start_time = time
+        self._last_time = time
 
     def summary(self, at_time: float) -> ExitSummary:
         """Return sample sojourn-time metrics at ``at_time``."""

@@ -17,6 +17,10 @@ of values, or a frequency distribution whose pairs carry probability weights.
 
 **Entry list (EL).** Messages waiting to be examined by a node.
 
+**Frequency table.** A mutable counter classifying finite observations into
+underflow, ordered bounded intervals, and overflow classes (legacy
+`TABLES`/`TAB`).
+
 **Event.** A scheduled activation at a simulation time, stored in the
 future-event list.
 

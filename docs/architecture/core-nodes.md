@@ -40,6 +40,8 @@ only one runtime.
 | `stop_scan()` / `restart_scan()` | Explicit typed `STOPSCAN` / `BEGINSCAN` scan controls (valid during scans only). |
 | `once_per_event(token="default")` | Explicit typed `DOEVENT` equivalent: true once per node/token in the current event batch. |
 | `resource_capacity(node_id=None)` / `set_resource_capacity(capacity, node_id=None)` | Read or update a Resource node's capacity at the current time. |
+| `resource_in_use(node_id=None)` / `resource_available(node_id=None)` / `held_resource_capacity(node_id=None)` | Inspect total allocated (active plus held), available, and retained capacity on a Resource node. |
+| `hold_resource_release()` / `release_resource(node_id=None, amount=1.0)` | Inside a Resource `on_release` hook, retain the departing allocation (`NOTFREE`) or later free held capacity (`FREE`), returning the released amount. |
 
 `node_id=None` in the scheduling helpers targets the current node. Nodes with
 `allow_scheduled_activation=True` (Input, Gate, General, and Autonomous) can be
@@ -309,8 +311,11 @@ A Resource node has:
 - an internal list `IL_<id>` holding admitted messages;
 - a `service_time` (legacy `STAY`), either a fixed non-negative finite duration
   or a callable receiving `(ctx, message)` and returning one;
-- allocation snapshots exposed through `allocations`, plus `in_use` and
-  `available`.
+- an optional `on_release(ctx, message)` hook (legacy `RELEASE`) run when a
+  service completes before capacity is released;
+- allocation snapshots exposed through `allocations`, held-capacity snapshots
+  through `held_allocations`, and accounting through `in_use`, `available`, and
+  `held_in_use`.
 
 Admission happens during a network scan. The resource repeatedly looks at the
 first waiting message while capacity remains. Each admitted message requests
@@ -321,11 +326,31 @@ event is scheduled, and an immutable `Allocation` snapshot is recorded. If the
 first waiting message cannot fit, scanning stops; later messages do not bypass
 it.
 
-At departure time the message leaves `IL_<id>`, the allocation is removed and
-capacity is released, the resource is marked for rescanning, and the message is
-routed through `ctx.send(message)` to its successors. The rescan admits the next
-waiting request at the same simulation time. With multiple successors, the
-normal copy rules apply.
+At departure time the message leaves `IL_<id>` and an optional `on_release`
+hook runs while the allocation is still counted in `in_use` and `available` is
+still reduced. The hook may inspect state, change message fields, and route the
+message explicitly with `ctx.send(...)`. By default, after the hook returns the
+allocation capacity is released, a `ResourceEvent` of kind `departed` is
+published at the current time, the resource is marked for rescanning, and — if
+the hook did not route the message — the message is routed through
+`ctx.send(message)` to resolved successors. With multiple successors, the normal
+copy rules apply. Default hooks may therefore adjust state without calling
+`ctx.send` and still use normal successor routing.
+
+For explicit delayed release (legacy `NOTFREE` followed later by `FREE`), a
+release hook calls `ctx.hold_resource_release()`. The allocation is removed from
+`allocations` and replaced by a `HeldAllocation` entry in `held_allocations`
+while its amount remains in `in_use`; no `departed` event is published yet, so
+`ResourceStats` continues to count the capacity as active/in use and queued
+requests cannot use it. Any node may later call
+`ctx.release_resource(node_id, amount=1.0)`; held allocations are released in
+FIFO order as whole allocations, each released allocation publishes a `departed`
+event at the release time, capacity decreases, and the resource is marked dirty
+so waiting requests can be admitted at the same simulation time. Attempting to
+release more than `held_in_use` or to release a partial fraction of a held
+allocation raises `NodeStateError` (requests are unit allocations in this
+milestone). Calling `hold_resource_release()` outside a release hook also raises
+`NodeStateError`.
 
 Important consequences:
 
@@ -404,8 +429,11 @@ network.run(until=4.0)
   context.
 - Input and Resource send to resolved successors by default. Exit destroys
   messages unless its hook explicitly routes them.
-- Resource requests are one unit; `USE`, preemption, blocking, and dynamic
-  capacity changes are later features.
+- Resource requests are one unit; fractional `USE`, preemption, and blocking are
+  later features. Custom release hooks (`RELEASE`), `NOTFREE`, and `FREE` are
+  implemented through `on_release`, `ctx.hold_resource_release()`, and
+  `ctx.release_resource()`. Held capacity remains counted as in use until
+  explicitly released.
 - Line, Decision, Resource, and Exit nodes are driven by arrivals, scans, and
   departures, not by direct `ACT`-style activation. Gate and General nodes can
   be activated by scheduled events.
