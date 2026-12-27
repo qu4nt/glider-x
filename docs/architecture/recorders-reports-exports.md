@@ -170,9 +170,13 @@ result = model.run(seed=42, until=1000.0, inputs={"mean_interarrival": 5.0})
 | `TABLES`/`TAB` histogram output | Keep `FrequencyTable`/`ctx.tabulate`; inspect `ctx.frequency_table(name).to_dict()` or `result.table(name)` and export CSV/JSON. |
 
 Worked migrations are available for
-[Example 3: Graphing the Values of a Queue](../examples/queue-graph.md) and
+[Example 2: Bureaucratic System](../examples/bureaucratic-system.md),
+[Example 3: Graphing the Values of a Queue](../examples/queue-graph.md), and
 [Example 5: Filing the Values of a Queue](../examples/queue-file.md):
 
+- Example 2 uses `exit_records` and `gate_events` `TableRecorder`s to replace
+  console exit logging and gate-state reporting; result tables expose each
+  person's type, time in system, rejection flag, and gate open/close schedule.
 - Example 3 (`GRAPH`) becomes named `TrajectoryRecorder`s sampled by an
   Autonomous observer scheduled with zero delay from arrival and exit hooks,
   with `queue.length`, constant `queue.mean_reference`, and rolling
