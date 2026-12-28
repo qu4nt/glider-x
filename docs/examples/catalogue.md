@@ -39,7 +39,7 @@ individual issues are designed.
 | 3 | [Graphing the Values of a Queue](queue-graph.md) | Basic discrete | Queue-length trajectory, `GRAPH`, `LL(EL)`, exponential variates, autonomous observer, statistical mean | Screenshot 3; [GLIDER-X migration](queue-graph.md) | M2 (done) |
 | 4 | [Bank Teller with Two Functions](bank-teller.md) | Basic discrete | Typed procedure enum selector + explicit native handler dispatch, `ERLG`, `GAUSS`, `NORM`, `UNIF`, `BER`, conditional routing, balance ledger, result reporting | Documented behaviour; [GLIDER-X migration](bank-teller.md) | M2 (done) |
 | 5 | [Filing the Values of a Queue](queue-file.md) | Basic discrete | Sampled time series recorded from Input and Exit, `FILE`, `LL`, exponential variates | Documented behaviour; [GLIDER-X migration](queue-file.md) | M2 (done) |
-| 6 | Port with Four Kinds of Ships | Basic discrete | `GFUNCTIONS` with `DISC`, `POLYG`, `SPLINE`, and `FREQ`; enums; arrays; parametric capacities; `MSTL` and `DMSTL`; multi-exit routing | Documented behaviour | M2 |
+| 6 | [Port with Four Kinds of Ships](port-ships.md) | Basic discrete | `GFUNCTIONS` with `DISC`, `POLYG`, `SPLINE`, and `FREQ`; enums; arrays; parametric capacities; `MSTL` and `DMSTL`; multi-exit routing | Documented behaviour; [GLIDER-X migration](port-ships.md) | M2 (done) |
 | 7 | System with Three Queues | Basic discrete | Line, Gate, Decision, Resource; custom release routing; `TABLES`/`TAB`; `FILE`; `EXPER`; `GFUNCTIONS`; enum fields; stream seeds; priority-ready queue | Documented behaviour | M2 |
 | 8 | Processing Parts with Temperature Adjusting | Advanced discrete | Preemption, custom `RELEASE`, list scans and mutation, `FIRST` insertion, `REPORT`, `ENTR`, `STOPSCAN`, stream selection | Documented behaviour | M4 |
 | 9 | Cast from the Bottom System to Produce Steel Ingots | Advanced discrete | Two-dimensional arrays, `ASSEMBLE(ELIM, 2, TRUE)`, assembly counts, multi-stage resources, campaign loop | Documented behaviour | M4 |
@@ -58,9 +58,6 @@ individual issues are designed.
 
 ## Implementation notes and risks
 
-- **Example 6** combines many features in one model. Its implementation is
-  split across issues for curve functions, indexed nodes, capacities, and
-  statistics before the example itself is closed.
 - **Example 7** contains a commented-out `ORDER` instruction. GLIDER-X
   implements the active FIFO/gate/decision model first and treats priority
   ordering as covered by the ordering issues in M4.
