@@ -30,6 +30,7 @@ nav = [
     { "Example 3: Graphing the Values of a Queue" = "examples/queue-graph.md" },
     { "Example 4: Bank Teller with Two Functions" = "examples/bank-teller.md" },
     { "Example 5: Filing the Values of a Queue" = "examples/queue-file.md" },
+    { "Example 6: Port with Four Kinds of Ships" = "examples/port-ships.md" },
   ] },
   { "API reference" = "reference/index.md" },
   { "Contributing" = "contributing.md" },
