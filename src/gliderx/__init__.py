@@ -25,6 +25,29 @@ from gliderx.curves import Curve
 from gliderx.distributions import Distribution, flatten_frequency_table
 from gliderx.enums import Enum
 from gliderx.errors import AuthoringError
+from gliderx.experiments import (
+    HASH_ALGORITHM,
+    MANIFEST_SCHEMA_VERSION,
+    SCENARIO_SCHEMA_VERSION,
+    CancelEvent,
+    ExperimentError,
+    ReplicationDesign,
+    ReplicationManifest,
+    ReplicationOutcome,
+    ResultReference,
+    RunManifest,
+    RunStatus,
+    Scenario,
+    ScenarioError,
+    ScenarioModifiedError,
+    ScenarioRun,
+    SeedPolicy,
+    SeedPolicyKind,
+    StreamSeed,
+    model_fingerprint,
+    result_content_hash,
+    run_scenario,
+)
 from gliderx.kernel.errors import CurveDomainError, CurveError, CurveModeError
 from gliderx.kernel.results import (
     Metric,
@@ -63,9 +86,13 @@ from gliderx.validation import (
 )
 
 __all__ = [
+    "HASH_ALGORITHM",
+    "MANIFEST_SCHEMA_VERSION",
+    "SCENARIO_SCHEMA_VERSION",
     "Array",
     "AuthoringError",
     "Autonomous",
+    "CancelEvent",
     "Curve",
     "CurveDomainError",
     "CurveError",
@@ -75,6 +102,7 @@ __all__ = [
     "Distribution",
     "Enum",
     "Exit",
+    "ExperimentError",
     "Finite",
     "FrequencyTable",
     "Gate",
@@ -92,11 +120,24 @@ __all__ = [
     "Positive",
     "PositiveInt",
     "Probability",
+    "ReplicationDesign",
+    "ReplicationManifest",
+    "ReplicationOutcome",
     "Resource",
+    "ResultReference",
     "ResultTable",
+    "RunManifest",
+    "RunStatus",
+    "Scenario",
+    "ScenarioError",
     "ScenarioInput",
+    "ScenarioModifiedError",
+    "ScenarioRun",
+    "SeedPolicy",
+    "SeedPolicyKind",
     "SimulationResult",
     "SimulationSession",
+    "StreamSeed",
     "TableRecorder",
     "Trajectory",
     "TrajectoryRecorder",
@@ -112,8 +153,11 @@ __all__ = [
     "load_result_json",
     "load_table_csv",
     "load_trajectory_csv",
+    "model_fingerprint",
     "parameters",
     "render_report",
+    "result_content_hash",
+    "run_scenario",
     "write_report_text",
 ]
 

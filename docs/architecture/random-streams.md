@@ -215,6 +215,18 @@ cumulative weights. Authors choose a named stream with `ctx.stream(purpose)` or
 pass a `RandomStreams` collection and key directly. See
 [Curves and frequency functions](curves-and-frequencies.md).
 
+## Stream seed provenance
+
+`RandomStreams.resolve_stream_seed(key, antithetic=False)` returns an immutable
+`StreamSeed` describing how a stream's PCG64 seed sequence is resolved without
+creating the stream: `key`, `antithetic`, `algorithm`, `root_seed`,
+`override_seed`, and `spawn_key`. `RandomStreams.resolved_streams()` returns
+`StreamSeed` entries for all stream views created in the collection, sorted by
+`(key, antithetic)`, and `SimulationSession.resolved_stream_seeds` exposes the
+same metadata for the streams created during a session. Experiment run
+manifests record these resolved stream seeds per replication for provenance;
+they do not alter seed derivation or consumption.
+
 ## Reproducibility guarantees
 
 A stream's variates are reproducible when the following are held fixed:

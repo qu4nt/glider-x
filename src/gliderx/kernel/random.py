@@ -18,6 +18,7 @@ import hashlib
 import math
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from statistics import NormalDist
 from typing import Final, cast
@@ -204,6 +205,37 @@ def _derive_seed_sequence(key: str, root_seed: int, override: int | None) -> See
     digest = hashlib.sha256(key.encode("utf-8")).digest()
     spawn_key = tuple(int.from_bytes(digest[index : index + 4], "big") for index in range(0, 16, 4))
     return SeedSequence(root_seed, spawn_key=spawn_key)
+
+
+@dataclass(frozen=True, slots=True)
+class StreamSeed:
+    """Resolved seed metadata for one keyed random stream view.
+
+    For a derived stream, ``override_seed`` is ``None`` and the four-element
+    ``spawn_key`` is the SHA-256 key-derived word sequence passed to NumPy's
+    ``SeedSequence(root_seed, spawn_key=spawn_key)``. For an overridden stream,
+    ``override_seed`` is the explicit seed and ``spawn_key`` is empty because
+    ``SeedSequence(override_seed)`` is used directly. ``root_seed`` always
+    records the owning :class:`RandomStreams` root seed.
+    """
+
+    key: str
+    antithetic: bool
+    algorithm: str
+    root_seed: int
+    override_seed: int | None
+    spawn_key: tuple[int, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        """Return a JSON-compatible representation for manifests and provenance."""
+        return {
+            "key": self.key,
+            "antithetic": self.antithetic,
+            "algorithm": self.algorithm,
+            "root_seed": self.root_seed,
+            "override_seed": self.override_seed,
+            "spawn_key": list(self.spawn_key),
+        }
 
 
 class RandomStream:
@@ -580,6 +612,37 @@ class RandomStreams:
             stream = RandomStream(validated_key, seed_sequence, antithetic=bool(antithetic))
             self._streams[cache_key] = stream
         return stream
+
+    def resolve_stream_seed(self, key: str, *, antithetic: bool = False) -> StreamSeed:
+        """Return the resolved seed metadata for ``key`` without creating the stream."""
+        validated_key = _validate_stream_key(key)
+        override = self._overrides.get(validated_key)
+        if override is None:
+            digest = hashlib.sha256(validated_key.encode("utf-8")).digest()
+            spawn_key = tuple(
+                int.from_bytes(digest[index : index + 4], "big") for index in range(0, 16, 4)
+            )
+        else:
+            spawn_key = ()
+        return StreamSeed(
+            key=validated_key,
+            antithetic=bool(antithetic),
+            algorithm=RNG_ALGORITHM,
+            root_seed=self._root_seed,
+            override_seed=override,
+            spawn_key=spawn_key,
+        )
+
+    def resolved_streams(self) -> tuple[StreamSeed, ...]:
+        """Return resolved seed metadata for stream views created in this collection.
+
+        Results are ordered deterministically by ``(key, antithetic)`` regardless
+        of the order in which components requested streams.
+        """
+        entries: list[StreamSeed] = []
+        for key, antithetic in sorted(self._streams):
+            entries.append(self.resolve_stream_seed(key, antithetic=antithetic))
+        return tuple(entries)
 
     def __repr__(self) -> str:
         return f"RandomStreams(root_seed={self._root_seed}, overrides={self._overrides!r})"

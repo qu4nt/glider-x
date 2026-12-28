@@ -24,6 +24,7 @@ from gliderx.kernel import (
     QueueSummary,
     RandomStreams,
     SimulationResult,
+    StreamSeed,
     TableRecorder,
     TrajectoryRecorder,
 )
@@ -3151,6 +3152,11 @@ class SimulationSession:
     def inputs(self) -> dict[str, SpecScalar]:
         """Resolved scenario-input values for this run."""
         return dict(self._inputs)
+
+    @property
+    def resolved_stream_seeds(self) -> tuple[StreamSeed, ...]:
+        """Resolved seed metadata for every stream view created in this run."""
+        return self._random.resolved_streams()
 
     def input(self, name: str) -> SpecScalar:
         """Return one resolved scenario-input value by name."""

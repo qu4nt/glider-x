@@ -342,6 +342,9 @@ class Distribution:
     def __hash__(self) -> int:
         return hash((self.name, tuple(self.parameters.items())))
 
+    def __reduce__(self) -> tuple[type[Distribution], tuple[str, dict[str, object]]]:
+        return (type(self), (self._name, dict(self._parameters)))
+
 
 type DistributionSource = Distribution | str | tuple[str, DistributionParameters]
 
