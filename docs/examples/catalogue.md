@@ -40,7 +40,7 @@ individual issues are designed.
 | 4 | [Bank Teller with Two Functions](bank-teller.md) | Basic discrete | Typed procedure enum selector + explicit native handler dispatch, `ERLG`, `GAUSS`, `NORM`, `UNIF`, `BER`, conditional routing, balance ledger, result reporting | Documented behaviour; [GLIDER-X migration](bank-teller.md) | M2 (done) |
 | 5 | [Filing the Values of a Queue](queue-file.md) | Basic discrete | Sampled time series recorded from Input and Exit, `FILE`, `LL`, exponential variates | Documented behaviour; [GLIDER-X migration](queue-file.md) | M2 (done) |
 | 6 | [Port with Four Kinds of Ships](port-ships.md) | Basic discrete | `GFUNCTIONS` with `DISC`, `POLYG`, `SPLINE`, and `FREQ`; enums; arrays; parametric capacities; `MSTL` and `DMSTL`; multi-exit routing | Documented behaviour; [GLIDER-X migration](port-ships.md) | M2 (done) |
-| 7 | System with Three Queues | Basic discrete | Line, Gate, Decision, Resource; custom release routing; `TABLES`/`TAB`; `FILE`; `EXPER`; `GFUNCTIONS`; enum fields; stream seeds; priority-ready queue | Documented behaviour | M2 |
+| 7 | [System with Three Queues](three-queues.md) | Basic discrete | Line, Gate, Decision, Resource; custom release routing; `TABLES`/`TAB`; `FILE`; `EXPER`; `GFUNCTIONS`; enum fields; stream seeds; priority-ready queue | Documented behaviour; [GLIDER-X migration](three-queues.md) | M2 (done) |
 | 8 | Processing Parts with Temperature Adjusting | Advanced discrete | Preemption, custom `RELEASE`, list scans and mutation, `FIRST` insertion, `REPORT`, `ENTR`, `STOPSCAN`, stream selection | Documented behaviour | M4 |
 | 9 | Cast from the Bottom System to Produce Steel Ingots | Advanced discrete | Two-dimensional arrays, `ASSEMBLE(ELIM, 2, TRUE)`, assembly counts, multi-stage resources, campaign loop | Documented behaviour | M4 |
 | 10 | Machine with Faults | Advanced discrete | Resource extraction with `REL`, cancellation of a scheduled departure, fault event, remaining processing time, resume | Documented behaviour | M4 |
@@ -59,8 +59,9 @@ individual issues are designed.
 ## Implementation notes and risks
 
 - **Example 7** contains a commented-out `ORDER` instruction. GLIDER-X
-  implements the active FIFO/gate/decision model first and treats priority
-  ordering as covered by the ordering issues in M4.
+  implements the active FIFO/gate/decision model first and keeps `qg` FIFO
+  with the legacy `priority` field and ascending priority key ready, so priority
+  ordering can be enabled in M4 by switching the Line discipline.
 - **Example 8** uses `REPORT` blocks and direct list scanning; both need a
   clean object-oriented API rather than raw list surgery.
 - **Example 10** removes a message from a resource and cancels its pending
