@@ -32,6 +32,7 @@ nav = [
     { "Example 5: Filing the Values of a Queue" = "examples/queue-file.md" },
     { "Example 6: Port with Four Kinds of Ships" = "examples/port-ships.md" },
     { "Example 7: System with Three Queues" = "examples/three-queues.md" },
+    { "Example 17: Normal and Antithetic Queue" = "examples/antithetic-queue.md" },
   ] },
   { "API reference" = "reference/index.md" },
   { "Contributing" = "contributing.md" },

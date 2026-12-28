@@ -50,7 +50,7 @@ individual issues are designed.
 | 14 | Prey–Predator System | Continuous / hybrid | Coupled ODEs, continuous states, phase-space and time plots, restartable continuous node, optional logistic variant | Screenshot 14 | M5 |
 | 15 | Perturbed Ecological System | Continuous / hybrid | Multi-equation ODEs, `RETARD`, scheduled perturbation and deactivation, continuous states modified by autonomous nodes | Screenshot 15 | M5 |
 | 16 | Dynamic System: Oscillating Gate | Continuous / hybrid | Second-order system rewritten as first-order ODEs, phase plot, time plot, step size | Screenshot 16 | M5 |
-| 17 | Normal and Antithetic Queue | Basic discrete | Normal and antithetic random streams, stream selection, `CLRSTAT`, queue-length recording, variance reduction | Screenshot 17 | M2 |
+| 17 | [Normal and Antithetic Queue](antithetic-queue.md) | Basic discrete | Normal and antithetic random streams, stream selection, `CLRSTAT`, queue-length recording, variance reduction | Screenshot 17; [GLIDER-X migration](antithetic-queue.md) | M2 (done) |
 | 18 | Tanker Port | Continuous / hybrid | Indexed continuous states, logic in continuous nodes, hybrid resource coupling, `REL`, `DOEVENT`, late state events, monitoring and reports | Screenshot 18 | M5 |
 | 19 | Pilot Ejection from a Plane | Continuous / hybrid | `METHOD(RK4)`, conditional active equations, trigonometric functions, trajectory graph, scheduled completion | Screenshot 19 | M5 |
 | 20 | Lorenz Attractor | Continuous / hybrid | Three coupled ODEs, phase-space projection, fixed integration step, chaos sensitivity | Screenshot 20 | M5 |
@@ -62,6 +62,10 @@ individual issues are designed.
   implements the active FIFO/gate/decision model first and keeps `qg` FIFO
   with the legacy `priority` field and ascending priority key ready, so priority
   ordering can be enabled in M4 by switching the Line discipline.
+- **Example 17** pairs a normal and antithetic view of one keyed stream rather
+  than using the legacy negative `RN` seed; trajectories cover the full run
+  while `CLRSTAT` (at `warmup_time`) resets only automatic statistics and the
+  post-warm-up summary window.
 - **Example 8** uses `REPORT` blocks and direct list scanning; both need a
   clean object-oriented API rather than raw list surgery.
 - **Example 10** removes a message from a resource and cancels its pending
