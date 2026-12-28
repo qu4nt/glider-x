@@ -19,6 +19,7 @@ class DiagnosticCode(StrEnum):
 
     INVALID_IDENTIFIER = "invalid_identifier"
     INVALID_NAME = "invalid_name"
+    INVALID_DESCRIPTION = "invalid_description"
     INVALID_NODE_KIND = "invalid_node_kind"
     INVALID_PORT_DIRECTION = "invalid_port_direction"
     DUPLICATE_NODE = "duplicate_node"
@@ -44,6 +45,18 @@ class DiagnosticCode(StrEnum):
     INVALID_HORIZON = "invalid_horizon"
     INVALID_REPLICATIONS = "invalid_replications"
     INVALID_SEED = "invalid_seed"
+    EMPTY_PROJECT = "empty_project"
+    DUPLICATE_MODEL = "duplicate_model"
+    DUPLICATE_SCENARIO = "duplicate_scenario"
+    DUPLICATE_EXPERIMENT = "duplicate_experiment"
+    DUPLICATE_RESULT_REFERENCE = "duplicate_result_reference"
+    UNKNOWN_MODEL = "unknown_model"
+    UNKNOWN_PARAMETER = "unknown_parameter"
+    DUPLICATE_INPUT = "duplicate_input"
+    INVALID_PARAMETER_VALUE = "invalid_parameter_value"
+    INVALID_LABEL = "invalid_label"
+    INVALID_SEED_POLICY = "invalid_seed_policy"
+    INVALID_HASH = "invalid_hash"
 
 
 @dataclass(frozen=True, slots=True)

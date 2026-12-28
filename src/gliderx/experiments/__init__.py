@@ -16,6 +16,8 @@ from gliderx.experiments.errors import (
 from gliderx.experiments.provenance import (
     HASH_ALGORITHM,
     MANIFEST_SCHEMA_VERSION,
+    RESULT_REFERENCE_KIND,
+    RESULT_REFERENCE_SCHEMA_VERSION,
     ReplicationManifest,
     ReplicationOutcome,
     ResultReference,
@@ -32,6 +34,8 @@ __all__ = [
     "HASH_ALGORITHM",
     "MANIFEST_SCHEMA_VERSION",
     "MODEL_FINGERPRINT_DOMAIN",
+    "RESULT_REFERENCE_KIND",
+    "RESULT_REFERENCE_SCHEMA_VERSION",
     "SCENARIO_SCHEMA_VERSION",
     "CancelEvent",
     "ExperimentError",

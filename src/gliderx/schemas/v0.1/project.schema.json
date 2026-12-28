@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qu4nt.github.io/glider-x/schemas/v0.1/project.schema.json",
+  "title": "GLIDER-X project document v0.1",
+  "description": "Portable project containing models, scenario definitions, experiment settings, and result references.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "id", "name", "models"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "kind": { "const": "project" },
+    "id": { "$ref": "common.schema.json#/$defs/identifier" },
+    "name": { "$ref": "common.schema.json#/$defs/nonempty_string" },
+    "description": { "type": "string" },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "model.schema.json" }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": { "$ref": "scenario-definition.schema.json" }
+    },
+    "experiments": {
+      "type": "array",
+      "items": { "$ref": "experiment.schema.json" }
+    },
+    "result_references": {
+      "type": "array",
+      "items": { "$ref": "result-reference.schema.json" }
+    }
+  }
+}

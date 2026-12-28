@@ -24,8 +24,9 @@ JSON / YAML ────┘                  (spec / IR)                        
 
 ## Core and extensions
 
-The core depends only on Python and NumPy, and has no knowledge of HTTP, large
-language models, coordinate reference systems, geometry, or user interfaces.
+The core runtime depends on Python, NumPy, and PyYAML (for safe YAML project
+loading), and has no knowledge of HTTP, large language models, coordinate
+reference systems, geometry, or user interfaces.
 
 Extensions integrate through narrow public contracts:
 
@@ -55,7 +56,10 @@ in the example catalogue and relevant ADRs.
 ## Specification
 
 The immutable model and experiment specification objects are documented in
-[Model specification v0.1](model-spec.md). Empirical curve interpolation,
+[Model specification v0.1](model-spec.md). Versioned project files, scenario
+definitions, JSON Schema documents, safe JSON/YAML loading, and the schema
+migration hook are documented in
+[Project and scenario schemas v0.1](project-schema.md). Empirical curve interpolation,
 frequency sampling, and portable curve specifications are documented in
 [Curves and frequency functions](curves-and-frequencies.md). The deterministic
 clock, event

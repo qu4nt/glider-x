@@ -83,6 +83,12 @@ JSON rendering (`scenario.canonical_json()`) of that exact document:
   accidentally mutated model cannot produce provenance that claims the old
   model hash.
 
+The canonical snapshot document is published as
+`scenario.schema.json` (kind `"scenario"`, version `"0.1"`), and can be decoded
+without a live model as a `ScenarioSnapshot`. Project authoring files use
+separate `scenario_definition` documents that reference a model by identifier;
+see [Project and scenario schemas v0.1](project-schema.md).
+
 ### Model fingerprints
 
 `model_fingerprint(model)` returns a deterministic lowercase SHA-256 hex digest
@@ -266,6 +272,13 @@ immutable and JSON-serializable; a result store can key or verify stored results
 by `(run_id, replication_index)` or `result_hash` without changing this record.
 Result references are metadata only in this milestone; they do not create files
 or persistent storage.
+
+`ResultReference.to_dict()` is the compact embedded representation used inside
+manifests. `ResultReference.to_document()` wraps the same fields with
+`schema_version: "0.1"` and `kind: "result_reference"` for standalone documents
+and project `result_references` entries; `result-reference.schema.json` and the
+project loader accept that standalone form. See
+[Project and scenario schemas v0.1](project-schema.md).
 
 ### `ReplicationManifest`
 

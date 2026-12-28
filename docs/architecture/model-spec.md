@@ -5,9 +5,11 @@ and the settings of an experiment. A specification can be constructed, inspected
 validated, and (when portable) serialized without running a simulation.
 
 This is the accepted foundation for Milestone M1. The schema version is `0.1`,
-separate from the package version. The broader portable schema and JSON Schema
-documents arrive in later milestones; this v0.1 object model already provides the
-round-trip hook used by tests and tools.
+separate from the package version. Project files, scenario definitions, JSON
+Schema documents, safe JSON/YAML loading, and migrations are documented in
+[Project and scenario schemas v0.1](project-schema.md); this v0.1 object model
+provides the portable model and experiment round-trip hook used by tests and
+tools.
 
 ## Object model
 
@@ -161,7 +163,9 @@ Serialization validates first, rejects native components, rejects unknown keys
 on decoding, checks the version explicitly, and re-runs semantic validation on
 decoded objects. Unsupported versions raise `UnsupportedSchemaVersionError`.
 
-This v0.1 hook is intentionally an internal round-trip contract. It is not yet
-the complete portable model schema: full JSON Schema publications, migrations,
-scenario documents, and the declarative expression layer arrive in milestones
-M3 and M6.
+The published JSON Schema for `model` and `experiment` documents, project
+loading, migrations, and scenario documents are documented in
+[Project and scenario schemas v0.1](project-schema.md). This v0.1 hook is not
+yet the complete portable model schema: executing portable models, the
+declarative expression and ODE layer, and the frozen v1 schema arrive in
+milestone M6.

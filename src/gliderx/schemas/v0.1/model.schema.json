@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qu4nt.github.io/glider-x/schemas/v0.1/model.schema.json",
+  "title": "GLIDER-X portable model specification v0.1",
+  "description": "Portable model subset serialized by gliderx.spec.serialization.to_dict. Native Python components are not representable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "name",
+    "description",
+    "messages",
+    "parameters",
+    "curves",
+    "nodes",
+    "connections"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "kind": { "const": "model" },
+    "id": { "$ref": "common.schema.json#/$defs/identifier" },
+    "name": { "$ref": "common.schema.json#/$defs/nonempty_string" },
+    "description": { "type": "string" },
+    "messages": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/message" }
+    },
+    "parameters": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/parameter" }
+    },
+    "curves": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/curve" }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "connections": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/connection" }
+    }
+  },
+  "$defs": {
+    "value_type": {
+      "enum": ["real", "integer", "boolean", "string"]
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value_type", "description"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/identifier" },
+        "value_type": { "$ref": "#/$defs/value_type" },
+        "description": { "type": "string" },
+        "default": { "$ref": "common.schema.json#/$defs/scalar" }
+      }
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "fields"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/identifier" },
+        "description": { "type": "string" },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/field" }
+        }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value_type", "description"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/identifier" },
+        "value_type": { "$ref": "#/$defs/value_type" },
+        "description": { "type": "string" },
+        "default": { "$ref": "common.schema.json#/$defs/scalar" }
+      }
+    },
+    "curve_point": {
+      "type": "array",
+      "prefixItems": [
+        { "$ref": "common.schema.json#/$defs/curve_value" },
+        { "$ref": "common.schema.json#/$defs/curve_value" }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "curve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "mode", "description", "points"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/identifier" },
+        "mode": { "enum": ["disc", "stair", "polyg", "spline", "freq"] },
+        "description": { "type": "string" },
+        "points": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/curve_point" }
+        }
+      }
+    },
+    "port": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "direction", "message_type"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/identifier" },
+        "direction": { "enum": ["input", "output"] },
+        "message_type": {
+          "type": ["string", "null"],
+          "minLength": 1
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "description", "ports", "config"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/identifier" },
+        "kind": {
+          "enum": [
+            "input",
+            "line",
+            "gate",
+            "resource",
+            "decision",
+            "exit",
+            "continuous",
+            "autonomous",
+            "general"
+          ]
+        },
+        "description": { "type": "string" },
+        "ports": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/port" }
+        },
+        "config": {
+          "type": "object",
+          "propertyNames": { "$ref": "common.schema.json#/$defs/identifier" },
+          "additionalProperties": { "$ref": "common.schema.json#/$defs/spec_value" }
+        }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "target", "source_port", "target_port"],
+      "properties": {
+        "source": { "$ref": "common.schema.json#/$defs/identifier" },
+        "target": { "$ref": "common.schema.json#/$defs/identifier" },
+        "source_port": {
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "target_port": {
+          "type": ["string", "null"],
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

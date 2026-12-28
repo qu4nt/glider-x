@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qu4nt.github.io/glider-x/schemas/v0.1/scenario.schema.json",
+  "title": "GLIDER-X resolved scenario snapshot v0.1",
+  "description": "Canonical content-addressed scenario document produced by gliderx.experiments.Scenario.to_dict(). A snapshot binds a model name and fingerprint and is not an authoring project definition.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "name",
+    "model",
+    "inputs",
+    "horizon",
+    "replications",
+    "seed_policy",
+    "labels"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "kind": { "const": "scenario" },
+    "name": { "$ref": "common.schema.json#/$defs/identifier" },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "hash"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/identifier" },
+        "hash": { "$ref": "common.schema.json#/$defs/hex_digest" }
+      }
+    },
+    "inputs": { "$ref": "common.schema.json#/$defs/scenario_inputs" },
+    "horizon": { "$ref": "common.schema.json#/$defs/scenario_horizon" },
+    "replications": { "type": "integer", "minimum": 1 },
+    "seed_policy": { "$ref": "common.schema.json#/$defs/seed_policy" },
+    "labels": { "$ref": "common.schema.json#/$defs/scenario_labels" }
+  }
+}

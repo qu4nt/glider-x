@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qu4nt.github.io/glider-x/schemas/v0.1/experiment.schema.json",
+  "title": "GLIDER-X experiment specification v0.1",
+  "description": "Run settings independent of a bound model version, serialized by gliderx.spec.serialization.to_dict.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "name", "horizon", "replications", "seed"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "kind": { "const": "experiment" },
+    "name": { "$ref": "common.schema.json#/$defs/identifier" },
+    "horizon": {
+      "type": ["number", "null"],
+      "minimum": 0
+    },
+    "replications": { "type": "integer", "minimum": 1 },
+    "seed": { "$ref": "common.schema.json#/$defs/seed" }
+  }
+}

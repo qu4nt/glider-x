@@ -15,7 +15,13 @@ from gliderx.kernel.results import SimulationResult
 from gliderx.spec.model import MAX_SEED, SpecScalar
 
 MANIFEST_SCHEMA_VERSION = "0.1"
-"""Version of the run manifest and result reference schema."""
+"""Version of the run manifest schema."""
+
+RESULT_REFERENCE_SCHEMA_VERSION = "0.1"
+"""Version of the standalone result-reference schema."""
+
+RESULT_REFERENCE_KIND = "result_reference"
+"""Document kind for serialized result references."""
 
 HASH_ALGORITHM = "sha256"
 """Content hash algorithm used for model, scenario, and result hashes."""
@@ -134,7 +140,7 @@ class ResultReference:
         object.__setattr__(self, "result_hash", _hash_text(self.result_hash, label="result_hash"))
 
     def to_dict(self) -> dict[str, object]:
-        """Return a JSON-compatible representation."""
+        """Return the embedded JSON-compatible provenance reference."""
         return {
             "run_id": self.run_id,
             "scenario_hash": self.scenario_hash,
@@ -142,6 +148,14 @@ class ResultReference:
             "replication_index": self.replication_index,
             "seed": self.seed,
             "result_hash": self.result_hash,
+        }
+
+    def to_document(self) -> dict[str, object]:
+        """Return a standalone versioned result-reference document."""
+        return {
+            "schema_version": RESULT_REFERENCE_SCHEMA_VERSION,
+            "kind": RESULT_REFERENCE_KIND,
+            **self.to_dict(),
         }
 
 
@@ -531,6 +545,8 @@ class ScenarioRun:
 __all__ = [
     "HASH_ALGORITHM",
     "MANIFEST_SCHEMA_VERSION",
+    "RESULT_REFERENCE_KIND",
+    "RESULT_REFERENCE_SCHEMA_VERSION",
     "ReplicationManifest",
     "ReplicationOutcome",
     "ResultReference",

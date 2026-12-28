@@ -7,8 +7,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from gliderx.cli import main
+from gliderx.experiments import ResultReference
+from gliderx.project import Project, ScenarioDefinition
+from gliderx.spec import ExperimentSpec
+from tests.spec.helpers import make_model
 
 CLINIC_MODEL = """\
 from __future__ import annotations
@@ -160,6 +165,143 @@ def test_cli_loading_and_validation_errors(
     broken = _write(tmp_path, "broken.py", "this is not valid python !!!\n")
     assert main(["validate", str(broken)]) == 1
     assert "Cannot load model module" in capsys.readouterr().err
+
+
+def _project_document() -> dict[str, object]:
+    project = Project(
+        id="cli_project",
+        name="CLI project",
+        description="Project validated by the CLI.",
+        models=(make_model(),),
+        scenarios=(
+            ScenarioDefinition(
+                name="baseline",
+                model="clinic",
+                inputs=(("capacity", 2),),
+                horizon=10.0,
+                replications=2,
+                labels=(("site", "main"),),
+            ),
+        ),
+        experiments=(ExperimentSpec(name="baseline_run", horizon=10.0, replications=2, seed=1),),
+        result_references=(
+            ResultReference(
+                run_id="a" * 64,
+                scenario_hash="b" * 64,
+                model_hash="c" * 64,
+                replication_index=0,
+                seed=1,
+                result_hash="d" * 64,
+            ),
+        ),
+    )
+    return project.to_dict()
+
+
+def test_validate_project_json_and_yaml_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _project_document()
+    json_path = _write(tmp_path, "project.json", json.dumps(document, indent=2))
+    yaml_path = _write(tmp_path, "project.yaml", yaml.safe_dump(document, sort_keys=False))
+    yml_path = _write(tmp_path, "project.yml", yaml.safe_dump(document, sort_keys=False))
+
+    assert main(["validate", str(json_path)]) == 0
+    assert capsys.readouterr().out.strip() == "Project 'cli_project' is valid."
+    assert main(["validate", str(yaml_path)]) == 0
+    assert capsys.readouterr().out.strip() == "Project 'cli_project' is valid."
+    assert main(["validate", str(yml_path)]) == 0
+    assert capsys.readouterr().out.strip() == "Project 'cli_project' is valid."
+
+    extensionless = _write(tmp_path, "project.data", yaml.safe_dump(document, sort_keys=False))
+    assert main(["validate", str(extensionless), "--format", "yaml"]) == 0
+    assert capsys.readouterr().out.strip() == "Project 'cli_project' is valid."
+
+    definition = document["scenarios"]
+    assert isinstance(definition, list)
+    definition_path = _write(
+        tmp_path, "scenario.yaml", yaml.safe_dump(definition[0], sort_keys=False)
+    )
+    assert main(["validate", str(definition_path)]) == 0
+    assert capsys.readouterr().out.strip() == "Scenario definition 'baseline' is valid."
+
+
+def test_validate_invalid_project_files_and_unsafe_yaml(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _project_document()
+    document["unknown"] = True
+    invalid_json = _write(tmp_path, "invalid.json", json.dumps(document))
+
+    assert main(["validate", str(invalid_json)]) == 1
+    error = capsys.readouterr().err
+    assert "error:" in error
+    assert "project: unknown key(s): unknown" in error
+
+    document = _project_document()
+    scenarios = document["scenarios"]
+    assert isinstance(scenarios, list)
+    scenarios[0]["model"] = "missing_model"
+    invalid_reference = _write(tmp_path, "invalid-ref.json", json.dumps(document))
+    assert main(["validate", str(invalid_reference)]) == 1
+    error = capsys.readouterr().err
+    assert "unknown_model" in error
+    assert "scenarios[0].model" in error
+
+    unsupported = _project_document()
+    unsupported["schema_version"] = "9.9"
+    unsupported_path = _write(tmp_path, "unsupported.json", json.dumps(unsupported))
+    assert main(["validate", str(unsupported_path)]) == 1
+    error = capsys.readouterr().err
+    assert "schema_version" in error
+    assert "unsupported schema version '9.9'" in error
+
+    malformed_path = _write(tmp_path, "malformed.json", '{"schema_version":')
+    assert main(["validate", str(malformed_path)]) == 1
+    assert "invalid JSON" in capsys.readouterr().err
+
+    sentinel = tmp_path / "cli-unsafe-ran"
+    unsafe_path = _write(
+        tmp_path,
+        "unsafe.yaml",
+        (
+            'schema_version: "0.1"\n'
+            "kind: scenario_definition\n"
+            "name: unsafe\n"
+            "model: clinic\n"
+            "inputs:\n"
+            f"  capacity: !!python/object/apply:os.system ['touch {sentinel}']\n"
+        ),
+    )
+    assert main(["validate", str(unsafe_path)]) == 1
+    error = capsys.readouterr().err
+    assert "unsafe or unsupported YAML tag" in error
+    assert "unsafe.yaml:6:" in error
+    assert not sentinel.exists()
+
+    missing = tmp_path / "missing.yaml"
+    assert main(["validate", str(missing)]) == 1
+    assert "Document file not found" in capsys.readouterr().err
+
+
+def test_legacy_gld_files_are_never_executed_and_project_files_are_not_runnable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sentinel = tmp_path / "legacy-ran"
+    legacy_path = _write(
+        tmp_path,
+        "legacy-example.gld",
+        f"from pathlib import Path\nPath({str(sentinel)!r}).write_text('ran')\n",
+    )
+    assert main(["validate", str(legacy_path)]) == 1
+    assert "Legacy GLIDER file" in capsys.readouterr().err
+    assert main(["run", str(legacy_path)]) == 1
+    assert "Legacy GLIDER file" in capsys.readouterr().err
+    assert not sentinel.exists()
+
+    project_path = _write(tmp_path, "project.json", json.dumps(_project_document()))
+    assert main(["run", str(project_path)]) == 1
+    assert "not an executable Python model module" in capsys.readouterr().err
 
 
 def test_cli_usage_errors_exit_with_code_two(
