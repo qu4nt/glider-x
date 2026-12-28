@@ -985,6 +985,80 @@ worked model using declarative distributions, parameter validation, the
 `on_arrival` extension hook, `queue_length`, metric counters, and the default
 Autonomous report/stop behavior.
 
+## Scenarios, replications, and provenance
+
+`gliderx.experiments` provides content-addressed scenario definitions,
+deterministic replication seed policies, serial/process execution, immutable
+run manifests, and result references:
+
+```python
+from gliderx.experiments import (
+    ReplicationDesign,
+    Scenario,
+    SeedPolicy,
+    run_scenario,
+)
+
+scenario = Scenario(
+    model,
+    name="baseline",
+    inputs={"mean_interarrival": 4.0},
+    horizon=1000.0,
+    design=ReplicationDesign(
+        replications=5,
+        seed_policy=SeedPolicy.derived(base_seed=42, namespace="study"),
+    ),
+    labels={"stage": "baseline"},
+)
+run = run_scenario(scenario, parallel=True, max_workers=2)
+
+manifest = run.manifest
+print(scenario.content_hash, scenario.model_hash, manifest.run_id)
+for outcome in run.replications:
+    print(outcome.index, outcome.seed, outcome.status, outcome.error)
+    if outcome.result is not None:
+        print(outcome.result.value("exit.exit.count"))
+        print(outcome.result_reference.result_hash)
+```
+
+- `Scenario` resolves and snapshots model inputs, stores a canonical document,
+  and hashes it with SHA-256 (`content_hash`/`scenario_hash`). It also records
+  `model_hash` from `model_fingerprint(model)`. `scenario.verify()` detects
+  content or model modification with `ScenarioModifiedError`; frozen scenario
+  attributes reject assignment.
+- `SeedPolicy.derived(base_seed=0, namespace="")` derives replication seeds with
+  SHA-256; `SeedPolicy.sequential(base_seed=0, step=1)` uses arithmetic
+  progression. `ReplicationDesign(replications=..., seed_policy=...)` validates
+  the complete seed set and exposes `root_seeds()` / `seed_for(index)`.
+- `run_scenario(scenario, parallel=False, max_workers=None, cancel_event=None)`
+  or `scenario.run(...)` executes every replication in a fresh session. POSIX
+  `parallel=True` uses forked worker processes that inherit native models;
+  platforms without fork use spawned workers when the scenario/model are
+  pickleable and otherwise fall back to serial execution
+  (`ScenarioRun.executor` records `serial`, `process_fork`, `process_spawn`, or
+  `serial_fallback`). Serial and parallel runs produce identical manifests and
+  results for the same scenario.
+- `cancel_event` is any object with `is_set()` (for example
+  `threading.Event`). Cancellation is checked before dispatch; completed and
+  in-flight results are preserved, while unstarted replications are reported as
+  `cancelled`. Exceptions inside a replication are reported as `failed` with
+  `error` and do not discard other results.
+- `RunManifest` records engine version, hash/RNG algorithms, model/scenario
+  names and hashes, inputs, horizon, labels, replication design, root seeds,
+  resolved `StreamSeed` entries (including derived `spawn_key` or override
+  seed), per-replication statuses/errors, and `ResultReference` entries whose
+  `result_hash` is the canonical result content hash. `manifest.to_dict()` /
+  `to_json()` and `run.to_dict()` / `to_json()` expose the complete provenance
+  documents without file I/O.
+- `StreamSeed` metadata is also available for a live run through
+  `SimulationSession.resolved_stream_seeds`; `RandomStreams.resolve_stream_seed`
+  and `RandomStreams.resolved_streams()` expose resolved seed parameters for
+  stream keys directly.
+
+See [Experiments, replications, and provenance](../architecture/experiments-provenance.md)
+for the complete scenario, manifest, and result-reference schemas and the
+process/cancellation semantics.
+
 ## Command-line interface
 
 ```text

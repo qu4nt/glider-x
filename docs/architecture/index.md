@@ -72,7 +72,10 @@ documented in
 [Statistics, results, and observers](statistics-results-observers.md). Named
 trajectory/table recorders, structured result tables, report rendering, CSV/JSON
 exports, and scenario inputs are documented in
-[Recorders, reports, and exports](recorders-reports-exports.md).
+[Recorders, reports, and exports](recorders-reports-exports.md). Content-addressed
+scenarios, seed policies, replication execution, manifests, and result
+references are documented in
+[Experiments, replications, and provenance](experiments-provenance.md).
 
 ## Related decisions
 

@@ -83,6 +83,7 @@ from gliderx.kernel.random import (
     RNG_ALGORITHM,
     RandomStream,
     RandomStreams,
+    StreamSeed,
 )
 from gliderx.kernel.reaction import (
     DEFAULT_MAX_REACTION_ITERATIONS,
@@ -235,6 +236,7 @@ __all__ = [
     "SimulationResult",
     "StatisticsError",
     "StreamKeyError",
+    "StreamSeed",
     "TableRecorder",
     "TimeWeightedStats",
     "TimeWeightedSummary",

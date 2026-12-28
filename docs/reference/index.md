@@ -61,3 +61,7 @@ This reference is generated from the Python source with `mkdocstrings`.
 ## Scenario inputs
 
 ::: gliderx.scenario
+
+## Experiments and provenance
+
+::: gliderx.experiments
