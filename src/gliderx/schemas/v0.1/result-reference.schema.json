@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qu4nt.github.io/glider-x/schemas/v0.1/result-reference.schema.json",
+  "title": "GLIDER-X result reference v0.1",
+  "description": "Standalone reference to one successful replication result, produced by ResultReference.to_document(). Embedded references inside a run manifest omit the document envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "run_id",
+    "scenario_hash",
+    "model_hash",
+    "replication_index",
+    "seed",
+    "result_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "kind": { "const": "result_reference" },
+    "run_id": { "$ref": "common.schema.json#/$defs/nonempty_string" },
+    "scenario_hash": { "$ref": "common.schema.json#/$defs/hex_digest" },
+    "model_hash": { "$ref": "common.schema.json#/$defs/hex_digest" },
+    "replication_index": { "type": "integer", "minimum": 0 },
+    "seed": { "$ref": "common.schema.json#/$defs/seed" },
+    "result_hash": { "$ref": "common.schema.json#/$defs/hex_digest" }
+  }
+}

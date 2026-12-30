@@ -19,7 +19,10 @@ classifiers = [
   "Topic :: Scientific/Engineering",
   "Typing :: Typed",
 ]
-dependencies = ["numpy>=2.0"]
+dependencies = [
+    "numpy>=2.0",
+    "pyyaml>=6.0.5",
+]
 
 [project.scripts]
 glider-x = "gliderx.cli:main"
@@ -74,6 +77,7 @@ skip_covered = true
 [dependency-groups]
 dev = [
     "hypothesis>=6.179.0",
+    "jsonschema>=4.25",
     "mkdocstrings-python>=2.0.12",
     "pyright>=1.1.414",
     "pytest>=9.2.0",

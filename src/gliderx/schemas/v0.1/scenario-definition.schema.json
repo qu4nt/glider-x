@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qu4nt.github.io/glider-x/schemas/v0.1/scenario-definition.schema.json",
+  "title": "GLIDER-X scenario definition v0.1",
+  "description": "Portable scenario declaration for a project. It references a model by identifier and is distinct from a resolved scenario snapshot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "name", "model"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "kind": { "const": "scenario_definition" },
+    "name": { "$ref": "common.schema.json#/$defs/identifier" },
+    "model": { "$ref": "common.schema.json#/$defs/identifier" },
+    "inputs": { "$ref": "common.schema.json#/$defs/scenario_inputs" },
+    "horizon": { "$ref": "common.schema.json#/$defs/scenario_horizon" },
+    "replications": { "type": "integer", "minimum": 1 },
+    "seed_policy": { "$ref": "common.schema.json#/$defs/seed_policy" },
+    "labels": { "$ref": "common.schema.json#/$defs/scenario_labels" }
+  }
+}

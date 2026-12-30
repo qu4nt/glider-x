@@ -1059,31 +1059,58 @@ See [Experiments, replications, and provenance](../architecture/experiments-prov
 for the complete scenario, manifest, and result-reference schemas and the
 process/cancellation semantics.
 
+## Project and scenario schema documents
+
+`gliderx.project` loads and validates versioned project files in JSON or YAML
+through the same immutable object model:
+
+```python
+from gliderx.project import load_project, validate_project
+
+project = load_project("clinic_project.yaml")
+assert validate_project(project).is_valid
+```
+
+Project files contain portable model specifications, scenario definitions
+(`kind: "scenario_definition"`, referencing a model id), experiment settings,
+and result references. `glider-x validate` accepts project files and reports
+success or diagnostics with exit codes. Packaged Draft 2020-12 schemas are
+available through `gliderx.schemas.schema_document(...)` (`project`, `model`,
+`scenario_definition`, `scenario`, `experiment`, and `result_reference`), and
+future versions plug in through the migration hook in `gliderx.project`. See
+[Project and scenario schemas v0.1](../architecture/project-schema.md) for the
+document fields, examples, strict YAML rules, and migration API.
+
 ## Command-line interface
 
 ```text
-glider-x validate TARGET
+glider-x validate TARGET [--format json|yaml]
 glider-x run TARGET [--seed N] [--until HORIZON] [--cleanup/--no-cleanup] [--json]
                      [--input NAME=VALUE ...] [--output PATH] [--export-csv DIR]
 ```
 
-`TARGET` may be:
+For `validate`, `TARGET` may be:
 
-- a local Python file: `examples/simple_teller.py`;
-- a file with an attribute: `examples/simple_teller.py:clinic`;
+- a local Python model file: `examples/simple_teller.py`;
+- a Python file with an attribute: `examples/simple_teller.py:clinic`;
 - an importable module: `my_models.clinic` (uses module attribute `model`);
-- an importable module with an attribute: `my_models.clinic:clinic`.
+- an importable module with an attribute: `my_models.clinic:clinic`;
+- a JSON/YAML project or standalone document (`.json`, `.yaml`, `.yml`, or any
+  path with `--format`).
 
+For `run`, `TARGET` may be a Python file or importable module as above.
 Local file loading adds the file's directory to `sys.path` for sibling imports
 and registers the loaded module under a unique internal name so message
-annotations resolve correctly. `validate` builds and checks the model without
-running callbacks. `run` executes non-interactively and prints a text report or,
-with `--json`, the structured result. Exit codes are `0` for success, `1` for
-loading/validation/run errors (message on stderr), and `2` for command-line usage
-errors. `--input NAME=VALUE` overrides a declared scenario input (repeatable);
-`--output PATH` also writes the text or JSON output to a file; `--export-csv DIR`
-writes result tables to `DIR/tables/*.csv` and trajectories to
-`DIR/trajectories/*.csv`.
+annotations resolve correctly. `validate` builds and checks a model without
+running callbacks, or parses and validates a project document without executing
+code; unsafe YAML tags and unknown fields are rejected. `run` executes
+non-interactively and prints a text report or, with `--json`, the structured
+result. Exit codes are `0` for success, `1` for loading/validation/run errors
+(message on stderr), and `2` for command-line usage errors. `--input NAME=VALUE`
+overrides a declared scenario input (repeatable); `--output PATH` also writes the
+text or JSON output to a file; `--export-csv DIR` writes result tables to
+`DIR/tables/*.csv` and trajectories to `DIR/trajectories/*.csv`. Legacy `.gld`
+files are refused rather than executed.
 
 ## Current scope
 

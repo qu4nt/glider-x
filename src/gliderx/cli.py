@@ -15,7 +15,17 @@ from gliderx import __version__
 from gliderx.authoring import Model
 from gliderx.errors import AuthoringError
 from gliderx.kernel.errors import KernelError
+from gliderx.project import (
+    Document,
+    Project,
+    ScenarioDefinition,
+    ScenarioSnapshot,
+    load_document,
+)
 from gliderx.reporting import export_result_tables_csv, export_result_trajectories_csv
+from gliderx.spec.diagnostics import SpecValidationError
+from gliderx.spec.model import ExperimentSpec, ModelSpec
+from gliderx.spec.serialization import SerializationError
 
 DESCRIPTION = "GLIDER-X: hybrid discrete-continuous simulation in Python."
 DEFAULT_MODEL_ATTRIBUTE = "model"
@@ -28,11 +38,21 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     validate_parser = subparsers.add_parser(
-        "validate", help="validate a local model module without running it"
+        "validate",
+        help="validate a model module or JSON/YAML document without running it",
     )
     validate_parser.add_argument(
         "target",
-        help="model file or module, optionally with :attribute (default attribute: model)",
+        help=(
+            "model file or module (optionally :attribute; default attribute: model) "
+            "or a .json/.yaml/.yml document"
+        ),
+    )
+    validate_parser.add_argument(
+        "--format",
+        choices=("json", "yaml"),
+        default=None,
+        help="treat TARGET as a JSON or YAML document instead of a Python model target",
     )
 
     run_parser = subparsers.add_parser(
@@ -97,6 +117,17 @@ def _load_file_module(location: str) -> tuple[ModuleType, str]:
     path = Path(location)
     if not path.is_file():
         raise AuthoringError(f"Model file not found: {location!r}.")
+    suffix = path.suffix.lower()
+    if suffix == ".gld":
+        raise AuthoringError(
+            f"Legacy GLIDER file {location!r} is reference material and is never executed; "
+            "author a Python or JSON/YAML GLIDER-X model instead."
+        )
+    if suffix in {".json", ".yaml", ".yml"}:
+        raise AuthoringError(
+            f"Document file {location!r} is not an executable Python model module; "
+            "use 'glider-x validate' to validate project documents."
+        )
     resolved = path.resolve()
     digest = hashlib.sha256(str(resolved).encode("utf-8")).hexdigest()[:12]
     module_name = f"_gliderx_model_{digest}"
@@ -152,7 +183,26 @@ def _print_error(message: str) -> None:
     print(f"error: {message}", file=sys.stderr)
 
 
-def _run_validate(target: str) -> int:
+def _format_valid_document(document: Document) -> str:
+    if isinstance(document, Project):
+        return f"Project {document.id!r} is valid."
+    if isinstance(document, ScenarioDefinition):
+        return f"Scenario definition {document.name!r} is valid."
+    if isinstance(document, ScenarioSnapshot):
+        return f"Scenario snapshot {document.name!r} is valid."
+    if isinstance(document, ExperimentSpec):
+        return f"Experiment {document.name!r} is valid."
+    if isinstance(document, ModelSpec):
+        return f"Model specification {document.name!r} is valid."
+    return f"Result reference {document.run_id!r}:{document.replication_index} is valid."
+
+
+def _run_validate(target: str, *, format: str | None = None) -> int:
+    suffix = Path(target).suffix.lower()
+    if format is not None or suffix in {".json", ".yaml", ".yml"}:
+        document = load_document(target, format=format)
+        print(_format_valid_document(document))
+        return 0
     model = load_model(target)
     model.validate()
     print(f"Model {model.name!r} is valid.")
@@ -208,10 +258,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     try:
         if args.command == "validate":
-            return _run_validate(args.target)
+            return _run_validate(args.target, format=args.format)
         if args.command == "run":
             return _run_model(args)
-    except (AuthoringError, KernelError) as exc:
+    except (AuthoringError, KernelError, SerializationError, SpecValidationError) as exc:
         _print_error(str(exc))
         return 1
     except Exception as exc:

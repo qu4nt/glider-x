@@ -38,6 +38,12 @@ This reference is generated from the Python source with `mkdocstrings`.
 
 ::: gliderx.spec
 
+## Project documents and JSON schemas
+
+::: gliderx.project
+
+::: gliderx.schemas
+
 ## Kernel
 
 ::: gliderx.kernel

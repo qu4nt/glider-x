@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qu4nt.github.io/glider-x/schemas/v0.1/common.schema.json",
+  "title": "GLIDER-X v0.1 common schema definitions",
+  "description": "Shared definitions for version 0.1 GLIDER-X project and specification documents.",
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Lowercase snake_case identifier."
+    },
+    "dotted_identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "description": "Dot-separated lowercase identifiers."
+    },
+    "seed_namespace": {
+      "type": "string",
+      "pattern": "^$|^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "description": "Empty string or a dot-separated lowercase identifier."
+    },
+    "label_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$",
+      "description": "Scenario label key."
+    },
+    "nonempty_string": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hex_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]+$"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "scalar": {
+      "type": ["string", "number", "boolean", "null"]
+    },
+    "scalar_non_null": {
+      "type": ["string", "number", "boolean"]
+    },
+    "curve_value": {
+      "type": ["string", "number"]
+    },
+    "spec_value": {
+      "oneOf": [
+        { "type": ["string", "number", "boolean", "null"] },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/spec_value" }
+        }
+      ]
+    },
+    "seed_policy": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "derived" },
+            "base_seed": { "$ref": "#/$defs/seed" },
+            "namespace": { "$ref": "#/$defs/seed_namespace" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "sequential" },
+            "base_seed": { "$ref": "#/$defs/seed" },
+            "step": { "type": "integer", "minimum": 1 }
+          }
+        }
+      ]
+    },
+    "scenario_inputs": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/scalar_non_null" }
+    },
+    "scenario_labels": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/label_key" },
+      "additionalProperties": { "type": "string" }
+    },
+    "scenario_horizon": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0
+    }
+  }
+}

@@ -28,6 +28,8 @@ from gliderx.errors import AuthoringError
 from gliderx.experiments import (
     HASH_ALGORITHM,
     MANIFEST_SCHEMA_VERSION,
+    RESULT_REFERENCE_KIND,
+    RESULT_REFERENCE_SCHEMA_VERSION,
     SCENARIO_SCHEMA_VERSION,
     CancelEvent,
     ExperimentError,
@@ -60,6 +62,25 @@ from gliderx.kernel.results import (
 )
 from gliderx.kernel.tabulation import FrequencyTable
 from gliderx.messages import Message
+from gliderx.project import (
+    MIGRATIONS,
+    PROJECT_SCHEMA_VERSION,
+    SCENARIO_DEFINITION_SCHEMA_VERSION,
+    DocumentLoadError,
+    MigrationError,
+    Project,
+    ScenarioDefinition,
+    ScenarioSnapshot,
+    document_from_dict,
+    document_to_dict,
+    load_document,
+    load_project,
+    loads_document,
+    loads_project,
+    migrate_document,
+    register_migration,
+    validate_project,
+)
 from gliderx.reporting import (
     export_result_json,
     export_result_tables_csv,
@@ -73,6 +94,12 @@ from gliderx.reporting import (
     write_report_text,
 )
 from gliderx.scenario import ScenarioInput
+from gliderx.schemas import (
+    SCHEMA_VERSION,
+    schema_document,
+    schema_documents,
+    schema_uri,
+)
 from gliderx.spec.model import CurveMode
 from gliderx.utils import finite_number
 from gliderx.validation import (
@@ -88,7 +115,13 @@ from gliderx.validation import (
 __all__ = [
     "HASH_ALGORITHM",
     "MANIFEST_SCHEMA_VERSION",
+    "MIGRATIONS",
+    "PROJECT_SCHEMA_VERSION",
+    "RESULT_REFERENCE_KIND",
+    "RESULT_REFERENCE_SCHEMA_VERSION",
+    "SCENARIO_DEFINITION_SCHEMA_VERSION",
     "SCENARIO_SCHEMA_VERSION",
+    "SCHEMA_VERSION",
     "Array",
     "AuthoringError",
     "Autonomous",
@@ -100,6 +133,7 @@ __all__ = [
     "CurveModeError",
     "Decision",
     "Distribution",
+    "DocumentLoadError",
     "Enum",
     "Exit",
     "ExperimentError",
@@ -112,6 +146,7 @@ __all__ = [
     "Message",
     "Metric",
     "MetricValue",
+    "MigrationError",
     "Model",
     "ModelContext",
     "Node",
@@ -120,6 +155,7 @@ __all__ = [
     "Positive",
     "PositiveInt",
     "Probability",
+    "Project",
     "ReplicationDesign",
     "ReplicationManifest",
     "ReplicationOutcome",
@@ -129,10 +165,12 @@ __all__ = [
     "RunManifest",
     "RunStatus",
     "Scenario",
+    "ScenarioDefinition",
     "ScenarioError",
     "ScenarioInput",
     "ScenarioModifiedError",
     "ScenarioRun",
+    "ScenarioSnapshot",
     "SeedPolicy",
     "SeedPolicyKind",
     "SimulationResult",
@@ -143,6 +181,8 @@ __all__ = [
     "TrajectoryRecorder",
     "TupleOf",
     "__version__",
+    "document_from_dict",
+    "document_to_dict",
     "export_result_json",
     "export_result_tables_csv",
     "export_result_trajectories_csv",
@@ -150,14 +190,24 @@ __all__ = [
     "export_trajectory_csv",
     "finite_number",
     "flatten_frequency_table",
+    "load_document",
+    "load_project",
     "load_result_json",
     "load_table_csv",
     "load_trajectory_csv",
+    "loads_document",
+    "loads_project",
+    "migrate_document",
     "model_fingerprint",
     "parameters",
+    "register_migration",
     "render_report",
     "result_content_hash",
     "run_scenario",
+    "schema_document",
+    "schema_documents",
+    "schema_uri",
+    "validate_project",
     "write_report_text",
 ]
 
