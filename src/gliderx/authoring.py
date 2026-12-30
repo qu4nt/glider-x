@@ -74,6 +74,13 @@ from gliderx.messages import (
     live_kernel_message,
     wrap_kernel_message,
 )
+from gliderx.metrics import (
+    MetricAggregation,
+    MetricCatalogue,
+    MetricCatalogueError,
+    MetricDefinition,
+    standard_metric_definition,
+)
 from gliderx.scenario import ScenarioInput
 from gliderx.spec.model import MAX_SEED, CurveSpec, MessageSpec, SpecScalar, ValueType
 from gliderx.validation import FieldConstraint
@@ -208,6 +215,51 @@ def _numeric_metric(value: object, *, label: str) -> int | float:
     if isinstance(value, float) and not math.isfinite(value):
         raise AuthoringError(f"{label} must be a finite number, got {value!r}.")
     return value
+
+
+def _resolve_metric_metadata(
+    model: Model,
+    name: str,
+    *,
+    unit: str | None,
+    description: str | None,
+    existing_unit: str | None = None,
+    existing_description: str = "",
+    first_observation: bool = True,
+) -> tuple[str | None, str]:
+    declared = model.get_metric(name)
+    standard = standard_metric_definition(name) if declared is None else None
+    proposed_unit = existing_unit if unit is None else unit
+    proposed_description = existing_description if description is None else description
+    if declared is not None:
+        if (
+            proposed_unit is not None
+            and declared.unit is not None
+            and proposed_unit != declared.unit
+        ):
+            raise AuthoringError(
+                f"Metric {name!r} declares unit {declared.unit!r}, got {proposed_unit!r}."
+            )
+        if (
+            proposed_description
+            and declared.description
+            and proposed_description != declared.description
+        ):
+            raise AuthoringError(
+                f"Metric {name!r} declares description {declared.description!r}, "
+                f"got {proposed_description!r}."
+            )
+        if proposed_unit is None:
+            proposed_unit = declared.unit
+        if not proposed_description:
+            proposed_description = declared.description
+        return proposed_unit, proposed_description
+    if first_observation and standard is not None:
+        if proposed_unit is None:
+            proposed_unit = standard.unit
+        if not proposed_description:
+            proposed_description = standard.description
+    return proposed_unit, proposed_description
 
 
 @dataclass(frozen=True, slots=True)
@@ -1708,8 +1760,17 @@ class ModelContext:
         description: str = "",
     ) -> None:
         """Add or replace a named scalar metric in the run result."""
+        resolved_unit, resolved_description = _resolve_metric_metadata(
+            self._session._model,  # pyright: ignore[reportPrivateUsage]
+            name,
+            unit=unit,
+            description=description,
+        )
         self._session._builder.set_metric(  # pyright: ignore[reportPrivateUsage]
-            name, value, unit=unit, description=description
+            name,
+            value,
+            unit=resolved_unit,
+            description=resolved_description,
         )
 
     def observe(
@@ -2017,19 +2078,30 @@ class ModelContext:
             base: int | float = _numeric_metric(initial, label="Metric initial value")
             existing_unit: str | None = None
             existing_description = ""
+            first_observation = True
         else:
             if isinstance(existing.value, bool) or not isinstance(existing.value, (int, float)):
                 raise AuthoringError(f"Metric {name!r} is not numeric and cannot be incremented.")
             base = existing.value
             existing_unit = existing.unit
             existing_description = existing.description
+            first_observation = False
         delta = _numeric_metric(amount, label="Metric increment")
         new_value = base + delta
+        resolved_unit, resolved_description = _resolve_metric_metadata(
+            self._session._model,  # pyright: ignore[reportPrivateUsage]
+            name,
+            unit=unit,
+            description=description,
+            existing_unit=existing_unit,
+            existing_description=existing_description,
+            first_observation=first_observation,
+        )
         builder.set_metric(
             name,
             new_value,
-            unit=existing_unit if unit is None else unit,
-            description=existing_description if description is None else description,
+            unit=resolved_unit,
+            description=resolved_description,
         )
         return new_value
 
@@ -2225,6 +2297,7 @@ class Model:
         "_groups",
         "_initial_activations",
         "_inputs",
+        "_metrics",
         "_name",
         "_nodes_by_name",
         "_nodes_order",
@@ -2244,6 +2317,7 @@ class Model:
         self._curves: dict[str, Curve] = {}
         self._tables: dict[str, FrequencyTable] = {}
         self._inputs: dict[str, ScenarioInput] = {}
+        self._metrics: dict[str, MetricDefinition] = {}
         self._trajectory_recorders: dict[str, TrajectoryRecorder] = {}
         self._table_recorders: dict[str, TableRecorder] = {}
 
@@ -2601,6 +2675,87 @@ class Model:
         raise AuthoringError(
             "model.add_recorder() requires a TrajectoryRecorder or TableRecorder instance."
         )
+
+    @property
+    def metrics(self) -> dict[str, MetricDefinition]:
+        """Declared model metric definitions, in declaration order."""
+        return dict(self._metrics)
+
+    def get_metric(self, name: str) -> MetricDefinition | None:
+        """Return a declared model metric definition by name, or ``None``."""
+        return self._metrics.get(name)
+
+    def metric(self, name: str) -> MetricDefinition:
+        """Return a declared model metric definition, raising when absent."""
+        definition = self._metrics.get(name)
+        if definition is None:
+            raise AuthoringError(f"Model {self._name!r} has no metric named {name!r}.")
+        return definition
+
+    @overload
+    def add_metric(self, metric: MetricDefinition, /) -> MetricDefinition: ...
+
+    @overload
+    def add_metric(
+        self,
+        name: str,
+        /,
+        *,
+        description: str = "",
+        unit: str | None = None,
+        aggregation_level: MetricAggregation | str = MetricAggregation.REPLICATION,
+    ) -> MetricDefinition: ...
+
+    def add_metric(
+        self,
+        metric_or_name: MetricDefinition | str,
+        /,
+        *,
+        description: str = "",
+        unit: str | None = None,
+        aggregation_level: MetricAggregation | str = MetricAggregation.REPLICATION,
+    ) -> MetricDefinition:
+        """Declare a named metric with documented definition, unit, and aggregation level."""
+        if isinstance(metric_or_name, str):
+            try:
+                candidate = MetricDefinition(
+                    name=metric_or_name,
+                    description=description,
+                    unit=unit,
+                    aggregation_level=cast("MetricAggregation", aggregation_level),
+                )
+            except MetricCatalogueError as exc:
+                raise AuthoringError(str(exc)) from exc
+        else:
+            if (
+                description
+                or unit is not None
+                or aggregation_level != MetricAggregation.REPLICATION
+            ):
+                raise AuthoringError(
+                    "model.add_metric(definition) does not accept additional metric options."
+                )
+            candidate = metric_or_name
+        if standard_metric_definition(candidate.name) is not None:
+            raise AuthoringError(
+                f"Metric {candidate.name!r} conflicts with a standard kernel metric."
+            )
+        if candidate.name in self._metrics:
+            raise AuthoringError(
+                f"Metric {candidate.name!r} is already declared in model {self._name!r}."
+            )
+        self._metrics[candidate.name] = candidate
+        return candidate
+
+    def metric_catalogue(self, *, include_standard: bool = True) -> MetricCatalogue:
+        """Return the model's declared metrics combined with standard definitions."""
+        try:
+            return MetricCatalogue(
+                definitions=tuple(self._metrics.values()),
+                include_standard=include_standard,
+            )
+        except MetricCatalogueError as exc:
+            raise AuthoringError(str(exc)) from exc
 
     def add_trajectory(
         self,
@@ -3357,8 +3512,14 @@ class SimulationSession:
                     "Run ended at simulation time 0; time-weighted metrics require "
                     "positive elapsed time. Set until > 0 or schedule later events."
                 )
+            end_time_definition = standard_metric_definition("simulation.end_time")
+            if end_time_definition is None:  # pragma: no cover - standard catalogue invariant
+                raise AuthoringError("Missing standard definition for simulation.end_time.")
             self._builder.set_metric(
-                "simulation.end_time", end_time, unit="time", description="Run horizon"
+                "simulation.end_time",
+                end_time,
+                unit=end_time_definition.unit,
+                description=end_time_definition.description,
             )
             for tracker in self._trackers:
                 tracker.record_metrics(self._builder, end_time)

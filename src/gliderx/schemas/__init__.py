@@ -28,6 +28,7 @@ SCHEMA_FILES: dict[str, str] = {
     "model": "model.schema.json",
     "project": "project.schema.json",
     "result_reference": "result-reference.schema.json",
+    "result_store": "result-store.schema.json",
     "scenario": "scenario.schema.json",
     "scenario_definition": "scenario-definition.schema.json",
 }

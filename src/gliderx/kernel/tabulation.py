@@ -17,7 +17,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, cast
 
 from gliderx.kernel.errors import StatisticsError
-from gliderx.kernel.results import ResultTable
+from gliderx.kernel.results import MetricValue, ResultTable
+from gliderx.metrics import standard_metric_definition
 
 if TYPE_CHECKING:
     from gliderx.kernel.results import ResultBuilder
@@ -56,6 +57,18 @@ def _edge_sequence(value: object) -> Sequence[object]:
             "Frequency table edges must be a sequence of finite increasing numbers."
         )
     return cast("Sequence[object]", value)
+
+
+def _record_standard_metric(
+    builder: ResultBuilder,
+    name: str,
+    value: MetricValue,
+) -> None:
+    definition = standard_metric_definition(name)
+    if definition is None:
+        builder.set_metric(name, value)
+        return
+    builder.set_metric(name, value, unit=definition.unit, description=definition.description)
 
 
 class FrequencyBinKind(StrEnum):
@@ -350,13 +363,16 @@ class FrequencyTable:
         """Record total, overflow/underflow, and interval counts into a result builder."""
         summary = self.summary()
         base = f"table.{self._name}" if prefix is None else prefix
-        builder.set_metric(f"{base}.total", summary.total)
-        builder.set_metric(f"{base}.underflow", summary.underflow)
-        builder.set_metric(f"{base}.overflow", summary.overflow)
+        _record_standard_metric(builder, f"{base}.total", summary.total)
+        _record_standard_metric(builder, f"{base}.underflow", summary.underflow)
+        _record_standard_metric(builder, f"{base}.overflow", summary.overflow)
         for interval_index in range(self.intervals):
             bin_summary = summary.bins[interval_index + 1]
-            builder.set_metric(f"{base}.interval_{interval_index}.count", bin_summary.count)
-            builder.set_metric(
+            _record_standard_metric(
+                builder, f"{base}.interval_{interval_index}.count", bin_summary.count
+            )
+            _record_standard_metric(
+                builder,
                 f"{base}.interval_{interval_index}.relative_frequency",
                 bin_summary.relative_frequency,
             )

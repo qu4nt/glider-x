@@ -22,6 +22,7 @@ nav = [
     { "Statistics, results, and observers" = "architecture/statistics-results-observers.md" },
     { "Recorders, reports, and exports" = "architecture/recorders-reports-exports.md" },
     { "Experiments and provenance" = "architecture/experiments-provenance.md" },
+    { "Metric catalogue and result store" = "architecture/metrics-result-store.md" },
     { "Glossary" = "architecture/glossary.md" },
     { "Decision records" = "architecture/adr/index.md" },
   ] },

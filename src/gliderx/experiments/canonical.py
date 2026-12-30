@@ -181,6 +181,16 @@ class _Canonicalizer:
             }
             for name, recorder in model.table_recorders.items()
         ]
+        metrics = [
+            {
+                "name": definition.name,
+                "description": definition.description,
+                "unit": definition.unit,
+                "aggregation_level": definition.aggregation_level.value,
+                "origin": definition.origin.value,
+            }
+            for definition in model.metrics.values()
+        ]
         nodes = [self._render_node(node) for node in model.nodes]
         resolved = model.resolved_connections()
         connections = {name: list(targets) for name, targets in resolved.items()}
@@ -202,6 +212,7 @@ class _Canonicalizer:
             "tables": tables,
             "trajectories": trajectories,
             "table_recorders": recorders,
+            "metrics": metrics,
             "nodes": nodes,
             "connections": connections,
             "initial_activations": initial_activations,

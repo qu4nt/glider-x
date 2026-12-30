@@ -317,6 +317,8 @@ Each `schema_document()` call returns a fresh copy. The schemas use relative
 `$ref` links between packaged files (for example `project.schema.json` refers to
 `model.schema.json` and `common.schema.json`); resolve them against the
 published `$id` values when using a JSON Schema validator in another language.
+The packaged `result_store` schema (`result-store.schema.json`) is documented
+with the [metric catalogue and result store](metrics-result-store.md).
 
 ## Migration hook
 
