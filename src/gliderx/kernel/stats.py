@@ -30,6 +30,8 @@ from gliderx.kernel.observers import (
     ResourceEvent,
     ResourceEventKind,
 )
+from gliderx.kernel.results import MetricValue
+from gliderx.metrics import standard_metric_definition
 
 if TYPE_CHECKING:
     from gliderx.kernel.results import ResultBuilder
@@ -49,6 +51,18 @@ def _positive_capacity(value: object, *, label: str) -> float:
     if result <= 0.0:
         raise StatisticsError(f"{label} must be positive, got {value!r}.")
     return result
+
+
+def _record_standard_metric(
+    builder: ResultBuilder,
+    name: str,
+    value: MetricValue,
+) -> None:
+    definition = standard_metric_definition(name)
+    if definition is None:
+        builder.set_metric(name, value)
+        return
+    builder.set_metric(name, value, unit=definition.unit, description=definition.description)
 
 
 @dataclass(frozen=True, slots=True)
@@ -438,23 +452,23 @@ class QueueStats:
         """Record this snapshot under stable metric names and return the summary."""
         summary = self.summary(at_time)
         base = f"queue.{self._list_name}" if prefix is None else prefix
-        builder.set_metric(f"{base}.length.mean", summary.length_mean)
-        builder.set_metric(f"{base}.length.variance", summary.length_variance)
-        builder.set_metric(f"{base}.length.std_dev", summary.length_std_dev)
-        builder.set_metric(f"{base}.length.min", summary.length_min)
-        builder.set_metric(f"{base}.length.max", summary.length_max)
-        builder.set_metric(f"{base}.length.final", summary.final_length)
-        builder.set_metric(f"{base}.length.peak", summary.max_length)
-        builder.set_metric(f"{base}.entries", summary.entries)
-        builder.set_metric(f"{base}.exits", summary.exits)
-        builder.set_metric(f"{base}.empty_time", summary.empty_time)
-        builder.set_metric(f"{base}.empty_fraction", summary.empty_fraction)
-        builder.set_metric(f"{base}.wait.count", summary.wait_count)
-        builder.set_metric(f"{base}.wait.mean", summary.wait_mean)
-        builder.set_metric(f"{base}.wait.variance", summary.wait_variance)
-        builder.set_metric(f"{base}.wait.std_dev", summary.wait_std_dev)
-        builder.set_metric(f"{base}.wait.min", summary.wait_min)
-        builder.set_metric(f"{base}.wait.max", summary.wait_max)
+        _record_standard_metric(builder, f"{base}.length.mean", summary.length_mean)
+        _record_standard_metric(builder, f"{base}.length.variance", summary.length_variance)
+        _record_standard_metric(builder, f"{base}.length.std_dev", summary.length_std_dev)
+        _record_standard_metric(builder, f"{base}.length.min", summary.length_min)
+        _record_standard_metric(builder, f"{base}.length.max", summary.length_max)
+        _record_standard_metric(builder, f"{base}.length.final", summary.final_length)
+        _record_standard_metric(builder, f"{base}.length.peak", summary.max_length)
+        _record_standard_metric(builder, f"{base}.entries", summary.entries)
+        _record_standard_metric(builder, f"{base}.exits", summary.exits)
+        _record_standard_metric(builder, f"{base}.empty_time", summary.empty_time)
+        _record_standard_metric(builder, f"{base}.empty_fraction", summary.empty_fraction)
+        _record_standard_metric(builder, f"{base}.wait.count", summary.wait_count)
+        _record_standard_metric(builder, f"{base}.wait.mean", summary.wait_mean)
+        _record_standard_metric(builder, f"{base}.wait.variance", summary.wait_variance)
+        _record_standard_metric(builder, f"{base}.wait.std_dev", summary.wait_std_dev)
+        _record_standard_metric(builder, f"{base}.wait.min", summary.wait_min)
+        _record_standard_metric(builder, f"{base}.wait.max", summary.wait_max)
         return summary
 
 
@@ -620,19 +634,19 @@ class ResourceStats:
         """Record this snapshot under stable metric names and return the summary."""
         summary = self.summary(at_time)
         base = f"resource.{self._node_id}" if prefix is None else prefix
-        builder.set_metric(f"{base}.capacity", summary.capacity)
-        builder.set_metric(f"{base}.admitted", summary.admitted)
-        builder.set_metric(f"{base}.departed", summary.departed)
-        builder.set_metric(f"{base}.active", summary.active)
-        builder.set_metric(f"{base}.in_use.mean", summary.in_use_mean)
-        builder.set_metric(f"{base}.in_use.variance", summary.in_use_variance)
-        builder.set_metric(f"{base}.in_use.std_dev", summary.in_use_std_dev)
-        builder.set_metric(f"{base}.in_use.min", summary.in_use_min)
-        builder.set_metric(f"{base}.in_use.max", summary.in_use_max)
-        builder.set_metric(f"{base}.in_use.final", summary.in_use_final)
-        builder.set_metric(f"{base}.utilisation.mean", summary.utilisation_mean)
-        builder.set_metric(f"{base}.utilisation.max", summary.utilisation_max)
-        builder.set_metric(f"{base}.allocated_time", summary.allocated_time)
+        _record_standard_metric(builder, f"{base}.capacity", summary.capacity)
+        _record_standard_metric(builder, f"{base}.admitted", summary.admitted)
+        _record_standard_metric(builder, f"{base}.departed", summary.departed)
+        _record_standard_metric(builder, f"{base}.active", summary.active)
+        _record_standard_metric(builder, f"{base}.in_use.mean", summary.in_use_mean)
+        _record_standard_metric(builder, f"{base}.in_use.variance", summary.in_use_variance)
+        _record_standard_metric(builder, f"{base}.in_use.std_dev", summary.in_use_std_dev)
+        _record_standard_metric(builder, f"{base}.in_use.min", summary.in_use_min)
+        _record_standard_metric(builder, f"{base}.in_use.max", summary.in_use_max)
+        _record_standard_metric(builder, f"{base}.in_use.final", summary.in_use_final)
+        _record_standard_metric(builder, f"{base}.utilisation.mean", summary.utilisation_mean)
+        _record_standard_metric(builder, f"{base}.utilisation.max", summary.utilisation_max)
+        _record_standard_metric(builder, f"{base}.allocated_time", summary.allocated_time)
         return summary
 
 
@@ -723,10 +737,10 @@ class ExitStats:
         """Record this snapshot under stable metric names and return the summary."""
         summary = self.summary(at_time)
         base = f"exit.{self._node_id}" if prefix is None else prefix
-        builder.set_metric(f"{base}.count", summary.count)
-        builder.set_metric(f"{base}.sojourn.mean", summary.sojourn_mean)
-        builder.set_metric(f"{base}.sojourn.variance", summary.sojourn_variance)
-        builder.set_metric(f"{base}.sojourn.std_dev", summary.sojourn_std_dev)
-        builder.set_metric(f"{base}.sojourn.min", summary.sojourn_min)
-        builder.set_metric(f"{base}.sojourn.max", summary.sojourn_max)
+        _record_standard_metric(builder, f"{base}.count", summary.count)
+        _record_standard_metric(builder, f"{base}.sojourn.mean", summary.sojourn_mean)
+        _record_standard_metric(builder, f"{base}.sojourn.variance", summary.sojourn_variance)
+        _record_standard_metric(builder, f"{base}.sojourn.std_dev", summary.sojourn_std_dev)
+        _record_standard_metric(builder, f"{base}.sojourn.min", summary.sojourn_min)
+        _record_standard_metric(builder, f"{base}.sojourn.max", summary.sojourn_max)
         return summary

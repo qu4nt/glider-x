@@ -44,6 +44,12 @@ This reference is generated from the Python source with `mkdocstrings`.
 
 ::: gliderx.schemas
 
+## Metric catalogue and result store
+
+::: gliderx.metrics
+
+::: gliderx.result_store
+
 ## Kernel
 
 ::: gliderx.kernel

@@ -1059,6 +1059,48 @@ See [Experiments, replications, and provenance](../architecture/experiments-prov
 for the complete scenario, manifest, and result-reference schemas and the
 process/cancellation semantics.
 
+## Metric catalogue and result store
+
+Models declare additional scalar metrics with units, definitions, and
+aggregation levels; the engine supplies standard kernel metric definitions:
+
+```python
+import gliderx as gx
+
+model = gx.Model("metric_demo")
+model.add_metric("balance", description="Account balance.", unit="currency")
+model.add_trajectory("queue_state", unit="messages", description="Queue samples")
+
+
+def finish(ctx: gx.ModelContext) -> None:
+    ctx.increment_metric("balance", 5, initial=0)
+    ctx.set_metric("balance", 5)
+    ctx.sample("queue_state", 2.0)
+
+
+node = model.add(gx.Autonomous("finish", on_activate=finish))
+model.activate(node, at=1.0)
+
+# Scenario runs can be converted into a tidy replication-level result store.
+from gliderx.experiments import Scenario, run_scenario
+from gliderx.result_store import ResultStore
+
+scenario = Scenario(model, name="baseline", horizon=2.0, replications=2)
+run = run_scenario(scenario)
+store = ResultStore.from_run(run, catalogue=model.metric_catalogue())
+aligned = store.align_trajectories(grid=(0.0, 1.0, 2.0))
+```
+
+`model.metric_catalogue().verify_result(result)` validates duplicate, missing,
+and undeclared metrics. `ResultStore` exposes stable long-form `replications`,
+`metrics`, and `trajectories` tables with scenario/model/run/replication/seed
+identifiers, plus merged model result tables. `align_trajectories(...)` keeps
+missing cells as `None`/`observed=False` without interpolation.
+`gliderx.reporting` exports and reloads stores as JSON, typed CSV directories,
+or Parquet directories while preserving numeric values and metadata. See
+[Metric catalogue and result store](../architecture/metrics-result-store.md)
+for all standard metric definitions, alignment rules, and export details.
+
 ## Project and scenario schema documents
 
 `gliderx.project` loads and validates versioned project files in JSON or YAML
@@ -1125,6 +1167,7 @@ multivariate discrete distributions, custom resource release hooks with held
 capacity accounting, extended list statistics, frequency tables with
 underflow/overflow classes, statistics reset, named trajectory/table recorders,
 structured result tables, text/JSON/CSV reporting and exports, validated
-scenario inputs, results, and the basic CLI. Continuous nodes, portable
-JSON/YAML export of Python models, preemption, ordering, and partial resource
-use arrive in later milestones.
+scenario inputs, results, the metric catalogue, tidy replication-level result
+stores with aligned trajectories and JSON/typed-CSV/Parquet exports, and the
+basic CLI. Continuous nodes, portable JSON/YAML export of Python models,
+preemption, ordering, and partial resource use arrive in later milestones.

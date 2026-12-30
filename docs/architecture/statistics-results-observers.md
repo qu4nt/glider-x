@@ -240,6 +240,14 @@ Metric and trajectory names are dotted segments of letters, digits, and
 underscores; segments may start with an uppercase letter, so list names such as
 `EL_clerk` are valid.
 
+Every standard kernel metric is registered in the metric catalogue with a
+documented definition, unit, and aggregation level; automatic queue, resource,
+exit, frequency-table, Input, Autonomous, and `simulation.end_time` metrics
+record that metadata on their `Metric` objects. Models can declare additional
+metrics with `model.add_metric(...)`. See
+[Metric catalogue and result store](metrics-result-store.md) for the complete
+definition table and result-store exports.
+
 ## Observer protocol
 
 An observation is one of four immutable dataclasses:

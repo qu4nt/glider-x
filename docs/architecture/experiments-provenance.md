@@ -352,6 +352,11 @@ Aggregate manifest `status` is `failed` if any replication failed, otherwise
 runs with identical manifests/outcomes compare equal. All scenario, manifest,
 reference, outcome, and run objects reject attribute assignment.
 
+`gliderx.result_store.ResultStore` converts one or more `ScenarioRun` records
+into tidy long-form tables while preserving scenario, model, run, replication,
+and seed identifiers; see
+[Metric catalogue and result store](metrics-result-store.md).
+
 ## Intentional differences from legacy GLIDER
 
 Legacy GLIDER used numbered global random streams (`RN[1..10]`), interactive
@@ -371,5 +376,7 @@ independent replication scheduling. GLIDER-X instead:
 - treats models with native Python callbacks as process-unsafe to pickle, using
   fork inheritance where available and an explicit serial fallback elsewhere;
 - keeps result references as serializable metadata rather than legacy file
-  paths; durable result storage, metric catalogues, and comparison reports are
-  provided by later experiment and reporting issues.
+  paths; metric catalogues and tidy replication-level result stores are
+  documented in
+  [Metric catalogue and result store](metrics-result-store.md), while
+  comparison reports are provided by later experiment and reporting issues.

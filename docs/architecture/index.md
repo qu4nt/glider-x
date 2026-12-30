@@ -24,9 +24,10 @@ JSON / YAML ────┘                  (spec / IR)                        
 
 ## Core and extensions
 
-The core runtime depends on Python, NumPy, and PyYAML (for safe YAML project
-loading), and has no knowledge of HTTP, large language models, coordinate
-reference systems, geometry, or user interfaces.
+The core runtime depends on Python, NumPy, PyYAML (for safe YAML project
+loading), and PyArrow (for Parquet result-store export), and has no knowledge of
+HTTP, large language models, coordinate reference systems, geometry, or user
+interfaces.
 
 Extensions integrate through narrow public contracts:
 
@@ -79,7 +80,10 @@ exports, and scenario inputs are documented in
 [Recorders, reports, and exports](recorders-reports-exports.md). Content-addressed
 scenarios, seed policies, replication execution, manifests, and result
 references are documented in
-[Experiments, replications, and provenance](experiments-provenance.md).
+[Experiments, replications, and provenance](experiments-provenance.md). Metric
+definitions, model-declared metrics, tidy replication-level result tables,
+aligned time series, and JSON/CSV/Parquet result-store exports are documented in
+[Metric catalogue and result store](metrics-result-store.md).
 
 ## Related decisions
 

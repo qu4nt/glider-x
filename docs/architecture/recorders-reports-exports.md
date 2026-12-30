@@ -123,6 +123,12 @@ finite floats, booleans, `None`, and otherwise strings; JSON preserves exact
 scalar types. Metadata such as table descriptions and trajectory units is not
 stored in CSV headers; pass it explicitly when loading CSV if needed.
 
+For replication-level tidy tables, aligned trajectories, and metadata-preserving
+JSON/typed-CSV/Parquet exports, use `gliderx.result_store.ResultStore` and the
+`export_result_store_*` / `load_result_store_*` helpers in
+`gliderx.reporting`; see
+[Metric catalogue and result store](metrics-result-store.md).
+
 ## Scenario input definitions
 
 `ScenarioInput(name, default, value_type=None, constraint=None,
